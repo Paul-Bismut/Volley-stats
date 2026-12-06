@@ -188,7 +188,7 @@
     const out = [];
     const st = { set: 1, us: 0, them: 0, setsUs: 0, setsThem: 0, setScores: [], over: false, rally: 1, needsConfig: false };
     let cfg = m.sets[0];
-    let base = cfg.lineup.slice(), rot = 0, weServe = !!cfg.weServeFirst;
+    let base = cfg.lineup.slice(), rot = 0, weServe = !!cfg.weServeFirst, lib = cfg.libero || null;
     const setterPos = () => { const si = base.findIndex((n) => VS.player(n, roster).pos === 'P'); return si >= 0 ? (((si - rot) % 6) + 6) % 6 + 1 : null; };
     function closeSet() {
       st.setScores.push({ set: st.set, us: st.us, them: st.them });
@@ -199,12 +199,18 @@
       cfg = m.sets[st.set - 1];
       st.needsConfig = !cfg;
       if (!cfg) cfg = { lineup: prev.lineup.slice(), libero: prev.libero, weServeFirst: !prev.weServeFirst };
-      base = cfg.lineup.slice(); weServe = !!cfg.weServeFirst;
+      base = cfg.lineup.slice(); weServe = !!cfg.weServeFirst; lib = cfg.libero || null;
     }
     for (const ev of m.events) {
       const a = Object.assign({}, ev, { set: st.set, rally: st.rally, rot: rot + 1, srot: setterPos() || rot + 1, weServed: weServe, us: st.us, them: st.them });
       if (st.over) { a.ignored = true; out.push(a); continue; }
       if (ev.kind === 'sub') { const k = base.indexOf(ev.out); if (k >= 0) base[k] = ev.in; out.push(a); continue; }
+      if (ev.kind === 'lineup') { /* correction manuelle des positions (P1..P6 actuelles) */
+        if (Array.isArray(ev.lineup) && ev.lineup.length === 6) { base = []; ev.lineup.forEach((n, i) => { base[(i + rot) % 6] = n; }); }
+        if ('libero' in ev) lib = ev.libero || null;
+        if (typeof ev.weServe === 'boolean') weServe = ev.weServe;
+        out.push(a); continue;
+      }
       if (ev.kind === 'setend') { out.push(a); a.setEnd = true; closeSet(); continue; }
       const w = VS.evOutcome(ev);
       if (w === 'us') { st.us++; if (!weServe) { rot = (rot + 1) % 6; weServe = true; } }
@@ -218,7 +224,7 @@
     }
     st.cfg = cfg; st.rot = rot; st.weServe = weServe; st.base = base;
     st.lineup = base.map((_, i) => base[(i + rot) % 6]);
-    st.libero = cfg.libero || null;
+    st.libero = lib;
     st.setterPos = setterPos();
     return { events: out, state: st };
   };
@@ -435,10 +441,10 @@
   };
 
   /** Formulaire de composition d'un set (6 positions + libéro + premier service) */
-  VS.lineupForm = function (cfg, roster) {
+  VS.lineupForm = function (cfg, roster, title) {
     roster = roster || VS.getRoster();
     const opts = (v, withNone) => (withNone ? '<option value="">— aucun —</option>' : '') + roster.map((p) => `<option value="${p.num}" ${p.num === v ? 'selected' : ''}>#${p.num} ${VS.esc(p.name)} (${p.pos})</option>`).join('');
-    return `<p class="muted small" style="margin:10px 0 6px">Composition au premier service (filet en haut, P1 = serveur)</p>
+    return `<p class="muted small" style="margin:10px 0 6px">${title || 'Composition au premier service (filet en haut, P1 = serveur)'}</p>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${[3, 2, 1, 4, 5, 0].map((i) => `<label class="muted small">P${i + 1}<select data-pos="${i}">${opts(cfg.lineup[i])}</select></label>`).join('')}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;align-items:end">
         <label class="muted small">Libéro<select data-lib>${opts(cfg.libero, true)}</select></label>
@@ -562,6 +568,7 @@
   VS.describe = function (e, roster) {
     if (e.kind === 'point') return `Point ${e.winner === 'us' ? '<span class="tag-us">pour nous</span>' : '<span class="tag-them">pour l\'adversaire</span>'} <span class="muted">(non détaillé)</span>`;
     if (e.kind === 'sub') return `<span class="muted">Remplacement : ${VS.esc(VS.pname(e.in, roster))} entre pour ${VS.esc(VS.pname(e.out, roster))}</span>`;
+    if (e.kind === 'lineup') return '<span class="muted">Positions corrigées : ' + (e.lineup || []).map((n, i) => 'P' + (i + 1) + ' ' + VS.esc(VS.pname(n, roster))).join(' · ') + '</span>';
     if (e.kind === 'setend') return '<span class="muted">Fin de set (manuelle)</span>';
     const them = VS.teamOf(e) === 'them';
     const tag = `<span class="team-tag ${them ? 'them' : 'us'}">${them ? 'ADV' : 'NOUS'}</span>`;
@@ -588,7 +595,7 @@
   VS.exportCSV = function (m, events) {
     const roster = VS.getRoster(m);
     const rows = events.filter((e) => !e.ignored).map((e, i) => [i + 1, e.set, e.us, e.them,
-      e.kind === 'point' ? 'Point' : e.kind === 'sub' ? 'Remplacement' : e.kind === 'setend' ? 'Fin de set' : 'Action',
+      e.kind === 'point' ? 'Point' : e.kind === 'sub' ? 'Remplacement' : e.kind === 'lineup' ? 'Positions' : e.kind === 'setend' ? 'Fin de set' : 'Action',
       e.kind === 'point' ? (e.winner === 'us' ? 'Nous' : 'Adversaire') : VS.teamOf(e) === 'us' ? 'Nous' : 'Adversaire',
       e.player || (e.kind === 'sub' ? e.in : ''), e.player ? VS.player(e.player, roster).name : '', e.skill ? VS.SKILLS[e.skill].label : '', e.grade || '',
       e.skill ? VS.hint(e.skill, e.grade) : '', e.target || '', e.winner ? (e.winner === 'us' ? 'Nous' : 'Adversaire') : '', 'P' + e.srot, e.weServed ? 'Nous' : 'Adversaire']);

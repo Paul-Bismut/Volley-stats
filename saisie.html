@@ -29,8 +29,8 @@
   .who.section-top,.cell.section-top{border-top:2px solid #536684}
   .cell{padding:2px;cursor:pointer;background:var(--panel);transition:background .08s,box-shadow .08s}.cell:hover,.cell.col-hover{background:#243452}.cell:hover .act-letter,.cell.col-hover .act-letter{color:#dae6fa}
   .cell .act-letter{color:#42516d;font:600 11px Consolas,monospace}.cell.selected{background:#40340d;box-shadow:inset 0 0 0 2px var(--accent)}.cell.selected .act-letter{color:var(--accent)}
-  .cell.cue-serve{background:#0f4f5c;box-shadow:inset 0 0 0 2px #22d3ee}.cell.cue-att{background:#7c3a0a;box-shadow:inset 0 0 0 2px #fb923c}.cell.cue-recv{background:#1c3f78;box-shadow:inset 0 0 0 2px #60a5fa}.cell.cue-set{background:#14532d;box-shadow:inset 0 0 0 2px #4ade80}
-  .cell.cue-serve .act-letter,.cell.cue-recv .act-letter,.cell.cue-att .act-letter,.cell.cue-set .act-letter{color:#fff}
+  .cell.cue-serve{background:#0f4f5c;box-shadow:inset 0 0 0 2px #22d3ee}.cell.cue-att{background:#7c3a0a;box-shadow:inset 0 0 0 2px #fb923c}.cell.cue-recv{background:#1c3f78;box-shadow:inset 0 0 0 2px #60a5fa}.cell.cue-set{background:#14532d;box-shadow:inset 0 0 0 2px #4ade80}.cell.cue-def{background:#4c1d95;box-shadow:inset 0 0 0 2px #a78bfa}.oppbuttons .cue-opp{box-shadow:0 0 0 3px #facc15,0 0 12px 2px rgba(250,204,21,.65);position:relative;z-index:1}
+  .cell.cue-serve .act-letter,.cell.cue-recv .act-letter,.cell.cue-att .act-letter,.cell.cue-set .act-letter,.cell.cue-def .act-letter{color:#fff}
   .cell.fault-cell:hover{background:#3e1b28}.cell.fault-cell .act-letter{color:#78404b}
   .matrix-legend{font-size:10px;color:var(--muted);padding:2px 0;flex:none}
   .sel-status{height:44px;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:5px;border:1px solid var(--line);border-radius:6px;padding:4px 7px;background:#0d1729;font-size:12px}.sel-status .msg{overflow:hidden;text-overflow:ellipsis}.sel-status.wait{border-color:#9a7611}.sel-status .vs-btn{padding:2px 6px;font-size:11px}
@@ -75,6 +75,7 @@
     <button class="vs-btn sm" data-pt="us" title="Ajouter un point non détaillé à notre score">+1 Nous</button>
     <button class="vs-btn sm" data-pt="them" title="Ajouter un point non détaillé au score adverse">+1 Adversaire</button>
     <button class="vs-btn sm ghost" id="btnSub">Remplacement</button>
+    <button class="vs-btn sm ghost" id="btnPos" title="Corriger les positions des joueurs sur le terrain">Positions</button>
     <button class="vs-btn sm ghost" id="btnEndSet">Terminer le set</button>
     <button class="vs-btn sm" id="btnUndo">Annuler</button>
   </div>
@@ -169,8 +170,19 @@
     } else if (VS.teamOf(last) === 'us' && last.skill === 'E' && last.target) {
       const want = { 4: ['R4', true], 3: ['C', true], 2: ['PT', true], 6: ['R4', false], 5: ['R4', false], 1: ['PT', false] }[last.target];
       if (want) st.lineup.forEach((n, i) => { if (VS.player(n, roster).pos === want[0] && ([1, 2, 3].includes(i) === want[1])) cue(n, 'A', 'cue-att'); });
+    } else if (VS.teamOf(last) === 'us' && (last.skill === 'A' || last.skill === 'S')) {
+      /* apres notre attaque ou notre service : contre des avants, defense des arrieres (+ libero) */
+      st.lineup.forEach((n, i) => { if ([1, 2, 3].includes(i)) cue(n, 'B', 'cue-def'); else cue(n, 'D', 'cue-def'); });
+      cue(st.libero, 'D', 'cue-def');
     }
     return cues;
+  }
+  /* Boutons adverses a mettre en evidence : apres notre attaque (att. gagnante / faute d'attaque), au service adverse (faute de service) */
+  function oppCues() {
+    if (st.over) return [];
+    const acts = currentRallyEvents().events.filter((e) => VS.isAction(e)), last = acts[acts.length - 1];
+    if (!last) return st.weServe ? [] : ['S='];
+    return VS.teamOf(last) === 'us' && last.skill === 'A' ? ['A#', 'A='] : [];
   }
   function autoSel() {
     const keys = Object.keys(cueMap());
@@ -191,6 +203,8 @@
       });
     });
     matrix.innerHTML = html;
+    const oc = oppCues();
+    document.querySelectorAll('#oppButtons [data-opp]').forEach((b) => b.classList.toggle('cue-opp', oc.includes(b.dataset.opp)));
   }
   function renderStatic() {
     $('qualities').innerHTML = QUALITY.map(([g, label, color]) => `<button class="q-btn" data-quality="${g}" style="background:${color}" title="${g} · ${label}"><b>${g}</b><span>${label}</span></button>`).join('');
@@ -262,11 +276,11 @@
     $('rotLbl').textContent = st.over ? 'Voir le tableau de bord' : (st.setterPos ? 'Passeur en P' + st.setterPos : 'Rotation ' + (st.rot + 1)) + (st.weServe ? ` · service ${VS.pname(st.lineup[0], roster)}` : ' · en réception');
     $('setChips').innerHTML = st.setScores.map((s) => `<span>${s.us}–${s.them}</span>`).join('');
     $('board').classList.toggle('finished', st.over);
-    document.querySelectorAll('[data-pt],#btnSub,#btnEndSet,#btnUndo,#oppButtons button,#matrix button').forEach((b) => { if (b.id !== 'btnUndo') b.disabled = st.over; });
+    document.querySelectorAll('[data-pt],#btnSub,#btnPos,#btnEndSet,#btnUndo,#oppButtons button,#matrix button').forEach((b) => { if (b.id !== 'btnUndo') b.disabled = st.over; });
   }
   function groupEvents() {
     const groups = new Map();
-    R.events.filter((e) => !e.ignored && ['action','point','sub','setend'].includes(e.kind || 'action')).forEach((e) => {
+    R.events.filter((e) => !e.ignored && ['action','point','sub','lineup','setend'].includes(e.kind || 'action')).forEach((e) => {
       const key = `${e.set}:${e.rally}`;
       if (!groups.has(key)) groups.set(key, { key, set: e.set, rally: e.rally, list: [], winner: null, us: e.us, them: e.them });
       const g = groups.get(key); g.list.push(e); if (e.winner) g.winner = e.winner; g.us = e.us; g.them = e.them;
@@ -288,7 +302,7 @@
   function renderLog() {
     const groups = groupEvents().slice().reverse();
     const list = groups.map((g) => `<div class="journal-group"><div class="jg-head"><span>Set ${g.set} · Échange ${g.rally}${g.winner ? ` · point ${g.winner === 'us' ? 'Nous' : VS.esc(m.opp)}` : ' · en cours'}</span><span>${g.us}–${g.them}</span></div>
-      ${g.list.map((e, i) => `<div class="jrow ${e.winner ? 'point' : ''} ${flashId === e.id ? 'flash' : ''}" data-edit="${e.id}" title="Cliquez sur le crayon pour corriger"><span class="ord">${e.kind === 'point' ? '●' : e.kind === 'sub' ? '↔' : e.kind === 'setend' ? '■' : i + 1}</span><span class="desc">${VS.describe(e, roster)}</span><span class="score-small">${e.us}–${e.them}</span><button class="edit" data-editbtn="${e.id}" title="Corriger cette action">✎</button></div>`).join('')}</div>`).join('');
+      ${g.list.map((e, i) => `<div class="jrow ${e.winner ? 'point' : ''} ${flashId === e.id ? 'flash' : ''}" data-edit="${e.id}" title="Cliquez sur le crayon pour corriger"><span class="ord">${e.kind === 'point' ? '●' : e.kind === 'sub' ? '↔' : e.kind === 'lineup' ? '⇄' : e.kind === 'setend' ? '■' : i + 1}</span><span class="desc">${VS.describe(e, roster)}</span><span class="score-small">${e.us}–${e.them}</span><button class="edit" data-editbtn="${e.id}" title="Corriger cette action">✎</button></div>`).join('')}</div>`).join('');
     $('journal').innerHTML = list || '<div class="empty-note">Aucune saisie pour ce match.</div>';
     $('journal').scrollTop = 0;
   }
@@ -375,6 +389,17 @@
     VS.modal('Remplacement', `<div class="modal-form"><label>Sort<select id="subOut">${optsOn}</select></label><label>Entre<select id="subIn">${optsOff}</select></label></div>`, [
       { label: 'Annuler', cls: 'ghost' },
       { label: 'Valider', cls: 'primary', onClick: (w) => { appendEvent({ id: VS.uid(), kind: 'sub', out: +w.querySelector('#subOut').value, in: +w.querySelector('#subIn').value }); } },
+    ]);
+  };
+$('btnPos').onclick = () => {
+    if (locked()) return;
+    VS.modal('Corriger les positions', `<p class="muted" style="margin:0">Indiquez qui est réellement à chaque position <b>maintenant</b>. Le score et les actions déjà saisies ne changent pas.</p>${VS.lineupForm({ lineup: st.lineup, libero: st.libero, weServeFirst: st.weServe }, roster, 'Positions actuelles (filet en haut, P1 = serveur)')}`, [
+      { label: 'Annuler', cls: 'ghost' },
+      { label: 'Appliquer', cls: 'primary', onClick: (w) => {
+        const c = VS.readLineupForm(w, roster); if (!c) return false;
+        appendEvent({ id: VS.uid(), kind: 'lineup', lineup: c.lineup, libero: c.libero, weServe: c.weServeFirst });
+        VS.toast('Positions corrigées.');
+      } },
     ]);
   };
   $('clearSel').addEventListener('click', () => { selected = null; renderSelection(); });
