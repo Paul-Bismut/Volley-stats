@@ -78,7 +78,7 @@
   VS.saveMatch(m);
   VS.save('current', m.id);
   $('matchSel').innerHTML = matches.map((x) => `<option value="${x.id}" ${x.id === m.id ? 'selected' : ''}>${VS.esc(VS.fmtDate(x.date))} · vs ${VS.esc(x.opp)}</option>`).join('');
-  $('matchSel').onchange = () => { location.href = 'tableau-de-bord.html?match=' + $('matchSel').value; };
+  $('matchSel').onchange = () => { location.href = VS.STATIC ? VS.STATIC.files[$('matchSel').value] : 'tableau-de-bord.html?match=' + $('matchSel').value; };
 
   const R = VS.replay(m), st = R.state;
   const allEv = R.events.filter((e) => !e.ignored);

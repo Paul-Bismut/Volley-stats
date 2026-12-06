@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VolleyStats – Matchs</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>.wrap{padding:16px;max-width:900px;margin:0 auto}.list a.row{display:flex;justify-content:space-between;gap:12px;padding:12px 14px;margin-bottom:8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--text);text-decoration:none}.list a.row:hover{border-color:var(--accent)}.sc{font:700 18px Consolas,monospace}.w{color:#93c5fd}.l{color:#fca5a5}</style>
+</head>
+<body>
+<div class="wrap"><h2>Matchs</h2><div class="list" id="list"></div></div>
+<script src="data/matches.js"></script>
+<script src="assets/core.js"></script>
+<script>
+VS.header('home', null);
+document.getElementById('list').innerHTML = VS.listMatches().map((m) => {
+  const st = VS.replay(m).state;
+  return `<a class="row" href="${VS.STATIC.files[m.id]}"><span><b>vs ${VS.esc(m.opp)}</b> <span class="muted small">${VS.esc(VS.fmtDate(m.date))}${m.comp ? ' · ' + VS.esc(m.comp) : ''}</span></span><span class="sc ${st.setsUs > st.setsThem ? 'w' : 'l'}">${st.setsUs} – ${st.setsThem}</span></a>`;
+}).join('') || '<div class="muted">Aucun match publié.</div>';
+</script>
+</body>
+</html>

@@ -144,6 +144,13 @@
   };
 
   /* ================= Matchs ================= */
+  /* Mode statique (GitHub Pages) : les matchs viennent de window.VS_STATIC, en lecture seule. */
+  VS.STATIC = window.VS_STATIC || null;
+  if (VS.STATIC) {
+    VS.STATIC.matches.forEach((m) => { if (!Array.isArray(m.roster) || m.roster.length < 6) m.roster = VS.baseRoster(); });
+    VS.load = (key, fallback) => (key === 'index' ? VS.STATIC.matches.map((m) => m.id) : key.startsWith('m_') ? (VS.STATIC.matches.find((m) => 'm_' + m.id === key) || fallback) : key === 'current' ? (VS.STATIC.current || VS.STATIC.matches[0].id) : fallback);
+    VS.save = () => true; VS.remove = () => {};
+  }
   VS.listMatches = function () {
     return VS.load('index', []).map((id) => {
       const m = VS.load('m_' + id, null);
@@ -358,6 +365,7 @@
     if (match) VS.useMatchRoster(match);
     const q = match ? '?match=' + encodeURIComponent(match.id) : '';
     const pages = [['home', 'index.html', 'Matchs'], ['entry', 'saisie.html' + q, 'Saisie'], ['dash', 'tableau-de-bord.html' + q, 'Tableau de bord']];
+    if (VS.STATIC) pages.splice(1, 2, ...(match ? [['dash', VS.STATIC.files[match.id], 'Tableau de bord']] : []));
     const h = document.createElement('header');
     h.className = 'vs-header';
     h.innerHTML = `<a class="vs-brand" href="index.html"><span class="vs-logo">${VS.icons.ball}</span>VolleyStats</a>
@@ -365,7 +373,7 @@
       ${match ? `<span class="muted small">${VS.esc(VS.fmtDate(match.date))} · vs <b style="color:var(--text)">${VS.esc(match.opp)}</b></span>` : ''}
       <button class="vs-btn ghost sm" id="vs-roster-btn" title="${match ? 'Modifier l’effectif associé à ce match' : 'Modifier l’effectif proposé aux nouveaux matchs'}">${match ? 'Effectif du match' : 'Modèle effectif'}</button>`;
     document.body.prepend(h);
-      h.querySelector('#vs-roster-btn').addEventListener('click', () => VS.openRosterEditor(match || null));
+      if (VS.STATIC) h.querySelector('#vs-roster-btn').remove(); else h.querySelector('#vs-roster-btn').addEventListener('click', () => VS.openRosterEditor(match || null));
   };
   VS.toast = function (msg, type) {
     let box = document.getElementById('vs-toasts');
