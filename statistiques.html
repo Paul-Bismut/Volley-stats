@@ -151,7 +151,7 @@
   /* ---------- Analyse de chaque match ---------- */
   /** Joueurs connus sous deux noms : le nom "principal" regroupe leurs statistiques. */
   const SAME = { kiki: 'Kilian', eric: 'Ephadric' };
-  const SPLIT = { adri: 'Adrien', adrien: 'Adrien' };   // un joueur, deux lignes : une par poste (ex. Adrien C / Adrien P)
+  const SPLIT = { adri: 'Adrien', adrien: 'Adrien', benoit: 'Benoit' };   // un joueur, deux lignes : une par poste (ex. Adrien C / Adrien P)
   const canon = (name, pos) => { const k = String(name || '').trim().toLowerCase(); return SPLIT[k] ? SPLIT[k] + ' ' + (pos || '?') : SAME[k] || name; };
   const keyOf = (name, pos) => String(canon(name, pos) || '').trim().toLowerCase();
   const FAULT_US = ['S', 'A', 'B', 'F', 'E', 'X'], FAULT_THEM = ['S', 'A', 'F', 'E', 'X'];
