@@ -150,7 +150,10 @@
   }
 
   /* ---------- Analyse de chaque match ---------- */
-  const keyOf = (name) => String(name || '').trim().toLowerCase();
+  /** Joueurs connus sous deux noms : le nom "principal" regroupe leurs statistiques. */
+  const SAME = { kiki: 'Kilian', eric: 'Ephadric', adrien: 'Adri' };
+  const canon = (name) => SAME[String(name || '').trim().toLowerCase()] || name;
+  const keyOf = (name) => String(canon(name) || '').trim().toLowerCase();
   const FAULT_US = ['S', 'A', 'B', 'F', 'E', 'X'], FAULT_THEM = ['S', 'A', 'F', 'E', 'X'];
   /** Saison sportive (août -> juillet) : champ m.season (matchs importés) ou déduite de la date. */
   function seasonOf(m) {
@@ -175,7 +178,7 @@
       id: m.id, date: m.date || '', year: seasonOf(m), opp: m.opp, comp: m.comp || '', sets, agg: !!m.aggregate,
       score: R.state.setScores.length ? R.state.setsUs + '–' + R.state.setsThem : '',
       team: { c: S.team, sets },
-      players: S.players.map((p) => ({ key: keyOf(p.name), num: p.num, name: p.name, pos: p.pos, c: p, sets: m.aggregate ? sets : (setsOf.get(p.num) || new Set()).size })),
+      players: S.players.map((p) => ({ key: keyOf(p.name), num: p.num, name: canon(p.name), pos: p.pos, c: p, sets: m.aggregate ? sets : (setsOf.get(p.num) || new Set()).size })),
       faultsUs: fl('us', FAULT_US), faultsThem: fl('them', FAULT_THEM),
       blocksUs: S.team.B['#'], blocksThem: O.team.B['#'],
       acesUs: S.team.S['#'], acesThem: O.team.S['#'],
