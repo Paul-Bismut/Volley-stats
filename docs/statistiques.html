@@ -177,7 +177,7 @@
     const setsOf = new Map();
     actions.filter((e) => VS.teamOf(e) === 'us' && e.player).forEach((e) => { if (!setsOf.has(e.player)) setsOf.set(e.player, new Set()); setsOf.get(e.player).add(e.set); });
     let sets;
-    if (m.aggregate) sets = R.state.setScores.length;            // totaux importés : nombre de sets inconnu = 0
+    if (m.aggregate) sets = m.aggregate.sets || R.state.setScores.length;            // totaux importés : nombre de sets inconnu = 0
     else sets = new Set(events.filter((e) => VS.isAction(e) || e.kind === 'point').map((e) => e.set)).size;
     const fl = (team, list) => actions.filter((e) => VS.teamOf(e) === team && e.grade === '=' && list.includes(e.skill)).length;
     return {
@@ -235,7 +235,7 @@
       <tr class="tot"><td>Équipe</td><td></td><td>${team.matches}</td><td>${team.sets || '–'}</td>${cells(team)}</tr></tbody></table>`;
     $('aggNote').innerHTML = `Joueurs identifiés par leur <b>prénom</b> (les numéros peuvent changer d'un match à l'autre). ${{ tot: 'Totaux sur les matchs cochés.', match: 'Quantités ramenées au nombre de matchs joués ; pourcentages inchangés.', set: 'Quantités ramenées au nombre de sets joués ; pourcentages inchangés.' }[per]}
       Eff. service = (aces − fautes) / services · Eff. attaque = (points − fautes − contrées) / attaques · Points = attaques gagnantes + aces + points de contre · Réception / défense positive = # et + · « Équipe » = total des actions de l'équipe (y compris sans joueur).${S.some((r) => r.agg && !r.sets) && per !== 'tot' ? ' Les matchs importés sans nombre de sets sont ignorés dans ce mode.' : ''}`;
-    if (S.some((r) => r.agg)) $('aggNote').innerHTML += '<br><b>Matchs importés (totaux de l’ancien tableur)</b> : comptés dans les totaux et par match ; absents du mode « par set » et des comparaisons set par set (nombre de sets inconnu).';
+    if (S.some((r) => r.agg)) $('aggNote').innerHTML += '<br><b>Matchs importés (ancien tableur)</b> : totaux par joueur sans ordre des actions. Le nombre de sets est déduit des fautes relevées set par set ; le temps de jeu de chaque joueur n’est pas connu, il est supposé égal à celui du match (les moyennes par set des remplaçants sont donc sous-estimées).';
   }
   $('btnAggCsv').onclick = () => { if (aggRows.length) VS.downloadCSV(`stats-globales-${st.year || 'toutes'}.csv`, ['Joueur', 'Poste', 'Matchs', 'Sets'].concat(IND.map((i) => i.grp + ' ' + i.label)), aggRows); };
 
@@ -297,21 +297,28 @@
     if (!S.length) { $('setKpis').innerHTML = ''; $('setSum').innerHTML = '<div class="empty-note">Aucun match (avec nombre de sets connu) pour ce filtre.</div>'; $('setDet').innerHTML = ''; $('setNote').textContent = ''; return; }
     const sets = S.reduce((n, r) => n + r.sets, 0);
     const T = (k) => S.reduce((n, r) => n + r[k], 0);
-    const per = (n, s) => (s ? n / s : null);
+    const per = (n, s) => (n == null || !s ? null : n / s);
     const KINDS = [['Fautes', 'faults', -1], ['Contres (points)', 'blocks', 1], ['Aces', 'aces', 1]];
-    const ln = (kind) => { const us = T(kind + 'Us'), them = T(kind + 'Them'); return { us, them, pus: per(us, sets), pthem: per(them, sets), pall: per(us + them, 2 * sets) }; };
+    const ln = (kind) => {
+      const us = T(kind + 'Us'); let them = T(kind + 'Them'), s2 = sets, usR = us;
+      if (kind === 'aces') {                               // aces subis non relevés dans l'ancien tableur : adversaires calculés hors matchs importés
+        const R = S.filter((r) => !r.agg); s2 = R.reduce((n, r) => n + r.sets, 0);
+        them = s2 ? R.reduce((n, r) => n + r.acesThem, 0) : null; usR = R.reduce((n, r) => n + r.acesUs, 0);
+      }
+      return { us, them, pus: per(us, sets), pthem: per(them, s2), pall: them == null ? null : per(usR + them, 2 * s2) };
+    };
     const cls = (a, b, good) => (a === b || a == null || b == null ? 'neu' : (a > b) === (good > 0) ? 'pos' : 'neg');
     $('setKpis').innerHTML = KINDS.map(([l, k, g]) => { const x = ln(k); return `<div class="kpi"><div class="l">${l} par set</div><div class="v">${fnum(x.pus)} <span class="small muted">nous</span></div><div class="v2">${fnum(x.pthem)} <span class="small muted">adversaires</span></div><div class="s">sur ${sets} sets · ${S.length} match(s)</div></div>`; }).join('');
     $('setSum').innerHTML = `<table class="vs-table" style="max-width:900px"><thead><tr><th></th><th class="c sep" colspan="2">Notre équipe</th><th class="c sep" colspan="2">Adversaires (cumul)</th><th class="c sep">Toutes équipes</th></tr>
       <tr><th>Indicateur</th><th class="sep">Total</th><th>Par set</th><th class="sep">Total</th><th>Par set</th><th class="sep">Moy. par équipe et par set</th></tr></thead><tbody>
-      ${KINDS.map(([l, k, g]) => { const x = ln(k); return `<tr><td>${l}</td><td class="sep">${x.us}</td><td><b class="${cls(x.pus, x.pthem, g)}">${fnum(x.pus)}</b></td><td class="sep">${x.them}</td><td><b class="${cls(x.pthem, x.pus, g)}">${fnum(x.pthem)}</b></td><td class="sep">${fnum(x.pall)}</td></tr>`; }).join('')}
+      ${KINDS.map(([l, k, g]) => { const x = ln(k); return `<tr><td>${l}</td><td class="sep">${x.us}</td><td><b class="${cls(x.pus, x.pthem, g)}">${fnum(x.pus)}</b></td><td class="sep">${x.them == null ? 'n.d.' : x.them}</td><td><b class="${cls(x.pthem, x.pus, g)}">${x.pthem == null ? 'n.d.' : fnum(x.pthem)}</b></td><td class="sep">${fnum(x.pall)}</td></tr>`; }).join('')}
       <tr class="tot"><td>Sets joués</td><td colspan="5">${sets}</td></tr></tbody></table>`;
-    const c2 = (a, b, s, g) => `<td class="sep"><b class="${cls(per(a, s), per(b, s), g)}">${fnum(per(a, s))}</b> <span class="muted small">${a}</span></td><td><b class="${cls(per(b, s), per(a, s), g)}">${fnum(per(b, s))}</b> <span class="muted small">${b}</span></td>`;
+    const c2 = (a, b, s, g) => `<td class="sep"><b class="${cls(per(a, s), per(b, s), g)}">${fnum(per(a, s))}</b> <span class="muted small">${a}</span></td><td><b class="${cls(per(b, s), per(a, s), g)}">${b == null ? '' : fnum(per(b, s))}</b> <span class="muted small">${b == null ? 'n.d.' : b}</span></td>`;
     $('setDet').innerHTML = `<table class="vs-table"><thead><tr><th></th><th></th><th class="c sep" colspan="2">Fautes / set</th><th class="c sep" colspan="2">Contres / set</th><th class="c sep" colspan="2">Aces / set</th></tr>
       <tr><th>Match</th><th>Sets</th><th class="sep">Nous</th><th>Adv.</th><th class="sep">Nous</th><th>Adv.</th><th class="sep">Nous</th><th>Adv.</th></tr></thead><tbody>
-      ${S.map((r) => `<tr><td>${VS.esc(label(r))} <span class="muted small">${r.score}</span></td><td>${r.sets}</td>${c2(r.faultsUs, r.faultsThem, r.sets, -1)}${c2(r.blocksUs, r.blocksThem, r.sets, 1)}${c2(r.acesUs, r.acesThem, r.sets, 1)}</tr>`).join('')}</tbody></table>`;
+      ${S.map((r) => `<tr><td>${VS.esc(label(r))} <span class="muted small">${r.score}</span></td><td>${r.sets}</td>${c2(r.faultsUs, r.faultsThem, r.sets, -1)}${c2(r.blocksUs, r.blocksThem, r.sets, 1)}${c2(r.acesUs, r.agg ? null : r.acesThem, r.sets, 1)}</tr>`).join('')}</tbody></table>`;
     $('setNote').innerHTML = `<b>Fautes</b> : service, attaque, filet au contre, passe, relance et fautes diverses (comme dans le comparatif du tableau de bord). Côté adversaire, seules les fautes saisies sont comptées (service, attaque, autres) : c'est un minimum.
-      <b>Contres adverses</b> = nos attaques contrées ; <b>aces adverses</b> = nos aces subis + aces adverses saisis. Vert = meilleure des deux équipes (moins de fautes, plus de contres / d'aces).`;
+      <b>Contres adverses</b> = nos attaques contrées ; <b>aces adverses</b> = nos aces subis + aces adverses saisis. Matchs importés : aces subis non relevés (n.d.), exclus de la moyenne adverse. Vert = meilleure des deux équipes (moins de fautes, plus de contres / d'aces).`;
   }
 
   /* ---------- Événements ---------- */

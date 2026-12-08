@@ -161,17 +161,19 @@ for ($i = 0; $i -le $maxR; $i++) {
 if (($events | Where-Object { $_.skill -eq 'E' }) -and -not $roster.ContainsKey($SETTER)) { $roster[$SETTER] = [ordered]@{ num = $SETTER; name = 'Passeur (inconnu)'; pos = 'P' } }
 
 # --- 4. fautes adverses (total des sets) ---
-$advFaults = 0
+$advFaults = 0; $setCount = 0
 for ($i = 1; $i -le $maxR; $i++) {
   for ($j = 0; $j -le 8; $j++) {
     if ((Norm (Cell $i $j)) -eq 'fautes adv') {
-      $sum = 0; $tot = $null
+      $sum = 0; $tot = $null; $cnt = 0
       for ($k = $j + 1; $k -le $j + 8; $k++) {
         $h = Norm (Cell ($i - 1) $k); $v = Num (Cell $i $k)
+        if ($h -like 'set*' -and (Cell $i $k) -ne '') { $cnt++ }
         if ($h -like 'set*' -and $v) { $sum += $v } elseif ($h -eq 'total' -and $v) { $tot = $v }
       }
       if ($null -eq $tot -and (Num (Cell $i ($j + 6)))) { }
       $advFaults = if ($tot) { $tot } else { $sum }
+      if ($cnt -gt $setCount) { $setCount = $cnt }
     }
   }
 }
@@ -190,7 +192,7 @@ $match = [ordered]@{
   roster = $rosterList
   sets = @([ordered]@{ lineup = $lineup; libero = $(if ($libs) { $libs[0].num } else { $null }); weServeFirst = $true })
   events = $events
-  aggregate = [ordered]@{ source = "$Sheet"; note = $note; setScores = @() }
+  aggregate = [ordered]@{ source = "$Sheet"; note = $note; sets = $setCount; setScores = @() }
   updatedAt = [long]([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())
 }
 New-Item -ItemType Directory -Force $Out | Out-Null
