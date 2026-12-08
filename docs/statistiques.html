@@ -42,6 +42,11 @@
   </div>
 </div>
 <div class="wrap" id="wrap">
+  <div class="panel" id="secSeason">
+    <div class="panel-h"><h3 id="seasonTitle">Comparatif de saison</h3></div>
+    <div class="table-wrap" id="season"></div>
+    <p class="muted small help" id="seasonNote"></p>
+  </div>
   <div class="panel">
     <div class="panel-h"><h3>Matchs pris en compte</h3>
       <div class="head-actions"><button class="vs-btn sm" id="btnAll">Tout cocher</button><button class="vs-btn sm" id="btnNone">Tout décocher</button></div></div>
@@ -310,6 +315,29 @@
   }
 
   /* ---------- Événements ---------- */
+  /* ---------- Comparatif de saison : cumul de la saison en cours vs moyenne par match de la saison pr\u00e9c\u00e9dente ---------- */
+  const SK = [null, 'S', 'R', 'E', 'A', 'B', 'D', 'X'];   // m\u00eame ordre que GROUPS
+  const ND_PREV = ['rPerf', 'rErr', 'eErr', 'bTot'];            // non distingués dans l’ancien tableur
+  function renderSeason() {
+    const seasons = [...new Set(ALL.map((r) => r.year).filter(Boolean))].sort();
+    if (seasons.length < 2) { $('season').innerHTML = '<div class="empty-note">Il faut au moins deux saisons pour comparer.</div>'; return; }
+    const cs = seasons[seasons.length - 1], ps = seasons[seasons.length - 2];
+    const cur = sum(ALL.filter((r) => r.year === cs).map((r) => r.team), false);
+    const prv = sum(ALL.filter((r) => r.year === ps).map((r) => r.team), false);
+    $('seasonTitle').textContent = `Comparatif de saison : ${cs} (cumul) vs moyenne par match ${ps}`;
+    let body = '', last = null;
+    IND.forEach((i) => {
+      if (i.grp !== last) { last = i.grp; body += `<tr class="grp"><td colspan="5">${i.grp}</td></tr>`; }
+      const sk = SK[GROUPS.indexOf(i.grp)];
+      const nd = ND_PREV.includes(i.id) || (!!sk && prv.c[sk].tot === 0);                       // action non relev\u00e9e la saison pr\u00e9c\u00e9dente
+      const d = nd ? { txt: '', cls: 'neu' } : fdelta(i, cur, prv, 'match');
+      body += `<tr><td>${i.label}</td><td class="sep"><b>${fval(i, val(i, cur, 'tot'), 'tot')}</b></td><td>${i.rate ? '' : fval(i, val(i, cur, 'match'), 'match')}</td><td class="sep ref">${nd ? 'n.d.' : i.rate ? fval(i, val(i, prv, 'tot'), 'tot') : fval(i, val(i, prv, 'match'), 'match')}</td><td class="d ${d.cls}">${d.txt}</td></tr>`;
+    });
+    $('season').innerHTML = `<table class="vs-table" style="max-width:900px"><thead><tr><th></th><th class="c sep" colspan="2">Saison ${cs}<br><span class="small">${cur.matches} match(s)</span></th><th class="c sep" style="background:rgba(255,183,3,.07)">Saison ${ps}<br><span class="small">${prv.matches} match(s)</span></th><th class="c sep">\u00c9cart</th></tr>
+      <tr><th>Indicateur</th><th class="sep">Cumul</th><th>Moy. / match</th><th class="sep">Moy. / match</th><th class="sep">par match</th></tr></thead><tbody>${body}</tbody></table>`;
+    $('seasonNote').innerHTML = `Quantit\u00e9s cumul\u00e9es sur la saison ${cs}, ramen\u00e9es au match pour la comparaison avec la saison ${ps} (nombre de sets inconnu pour cette derni\u00e8re). Les pourcentages sont calcul\u00e9s sur l\u2019ensemble des actions. <b>n.d.</b> = non relev\u00e9 dans l\u2019ancien tableur (r\u00e9ception parfaite, aces subis, fautes de passe, contres touch\u00e9s, d\u00e9fense, relance). Les fautes du bilan de la saison  n\u2019incluent donc pas les fautes de r\u00e9ception ni de passe. Vert = mieux que la saison pr\u00e9c\u00e9dente (une faute en moins est en vert). Comparatif ind\u00e9pendant des filtres ci-dessus.`;
+  }
+  renderSeason();
   $('fYear').onchange = () => { st.year = $('fYear').value; resetChecked(); renderAll(); };
   $('matchChips').addEventListener('change', (e) => { const i = e.target.closest('[data-m]'); if (!i) return; if (i.checked) st.checked.add(i.dataset.m); else st.checked.delete(i.dataset.m); renderAll(); });
   $('btnAll').onclick = () => { resetChecked(); renderAll(); };
