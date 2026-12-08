@@ -42,18 +42,6 @@
   </div>
 </div>
 <div class="wrap" id="wrap">
-  <div class="panel" id="secSeason">
-    <div class="panel-h"><h3 id="seasonTitle">Comparatif de saison</h3></div>
-    <div class="table-wrap" id="season"></div>
-    <p class="muted small help" id="seasonNote"></p>
-  </div>
-  <div class="panel">
-    <div class="panel-h"><h3>Matchs pris en compte</h3>
-      <div class="head-actions"><button class="vs-btn sm" id="btnAll">Tout cocher</button><button class="vs-btn sm" id="btnNone">Tout décocher</button></div></div>
-    <div class="chips" id="matchChips"></div>
-    <label class="check"><input type="checkbox" id="onlyChecked"> Calculer les moyennes de référence (joueur, poste, équipe) uniquement sur les matchs cochés (sinon : tous les matchs de la saison)</label>
-  </div>
-
   <div class="panel" id="secAgg">
     <div class="panel-h"><h3>1 · Cumul par joueur</h3>
       <div class="head-actions"><label class="muted small">Affichage <select class="src" id="aMode"><option value="tot">Totaux</option><option value="match">Moyenne par match joué</option><option value="set">Moyenne par set joué</option></select></label>
@@ -85,6 +73,18 @@
     <h3 style="margin-top:14px">Détail match par match</h3>
     <div class="table-wrap" id="setDet"></div>
     <p class="muted small help" id="setNote"></p>
+  </div>
+
+  <div class="panel" id="secSeason">
+    <div class="panel-h"><h3 id="seasonTitle">Comparatif de saison</h3></div>
+    <div class="table-wrap" id="season"></div>
+    <p class="muted small help" id="seasonNote"></p>
+  </div>
+  <div class="panel">
+    <div class="panel-h"><h3>Matchs pris en compte</h3>
+      <div class="head-actions"><button class="vs-btn sm" id="btnAll">Tout cocher</button><button class="vs-btn sm" id="btnNone">Tout décocher</button></div></div>
+    <div class="chips" id="matchChips"></div>
+    <label class="check"><input type="checkbox" id="onlyChecked"> Calculer les moyennes de référence (joueur, poste, équipe) uniquement sur les matchs cochés (sinon : tous les matchs de la saison)</label>
   </div>
 </div>
 <script src="assets/core.js"></script>
