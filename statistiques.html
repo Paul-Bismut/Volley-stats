@@ -37,7 +37,7 @@
     <p class="muted">Cumul par joueur, comparaison de chaque match à la moyenne du joueur, de son poste et de l'équipe, moyennes de fautes, contres et aces par set.</p>
   </div>
   <div class="head-actions">
-    <label class="muted small">Année <select class="src" id="fYear"></select></label>
+    <label class="muted small">Saison <select class="src" id="fYear"></select></label>
     <button class="vs-btn sm" onclick="window.print()">Imprimer / PDF</button>
   </div>
 </div>
@@ -46,7 +46,7 @@
     <div class="panel-h"><h3>Matchs pris en compte</h3>
       <div class="head-actions"><button class="vs-btn sm" id="btnAll">Tout cocher</button><button class="vs-btn sm" id="btnNone">Tout décocher</button></div></div>
     <div class="chips" id="matchChips"></div>
-    <label class="check"><input type="checkbox" id="onlyChecked"> Calculer les moyennes de référence (joueur, poste, équipe) uniquement sur les matchs cochés (sinon : tous les matchs de l'année)</label>
+    <label class="check"><input type="checkbox" id="onlyChecked"> Calculer les moyennes de référence (joueur, poste, équipe) uniquement sur les matchs cochés (sinon : tous les matchs de la saison)</label>
   </div>
 
   <div class="panel" id="secAgg">
@@ -68,9 +68,9 @@
   </div>
 
   <div class="panel" id="secTeam">
-    <div class="panel-h"><h3>3 · Notre équipe, match par match : comparée à la moyenne de l'année</h3></div>
+    <div class="panel-h"><h3>3 · Notre équipe, match par match : comparée à la moyenne de la saison</h3></div>
     <div class="table-wrap" id="team"></div>
-    <p class="muted small help">Quantités <b>par set</b> pour l'équipe, pourcentages sur l'ensemble des actions. La moyenne de l'année est calculée sur tous les matchs de l'année sélectionnée (ou sur les matchs cochés, selon l'option ci-dessus). Sous chaque valeur : écart par rapport à cette moyenne.</p>
+    <p class="muted small help">Quantités <b>par set</b> pour l'équipe, pourcentages sur l'ensemble des actions. La moyenne de la saison est calculée sur tous les matchs de la saison sélectionnée (ou sur les matchs cochés, selon l'option ci-dessus). Sous chaque valeur : écart par rapport à cette moyenne.</p>
   </div>
 
   <div class="panel" id="secSet">
@@ -151,6 +151,13 @@
   /* ---------- Analyse de chaque match ---------- */
   const keyOf = (name) => String(name || '').trim().toLowerCase();
   const FAULT_US = ['S', 'A', 'B', 'F', 'E', 'X'], FAULT_THEM = ['S', 'A', 'F', 'E', 'X'];
+  /** Saison sportive (août -> juillet) : champ m.season (matchs importés) ou déduite de la date. */
+  function seasonOf(m) {
+    if (m.season) return m.season;
+    if (!m.date) return '';
+    const y = +m.date.slice(0, 4), mo = +m.date.slice(5, 7), a = mo >= 8 ? y : y - 1;
+    return a + '-' + String(a + 1).slice(2);
+  }
   function analyse(m) {
     const R = VS.replay(m);                       // fixe aussi l'effectif utilisé par computeStats
     const events = R.events.filter((e) => !e.ignored);
@@ -164,7 +171,7 @@
     else sets = new Set(events.filter((e) => VS.isAction(e) || e.kind === 'point').map((e) => e.set)).size;
     const fl = (team, list) => actions.filter((e) => VS.teamOf(e) === team && e.grade === '=' && list.includes(e.skill)).length;
     return {
-      id: m.id, date: m.date || '', year: m.date ? m.date.slice(0, 4) : '', opp: m.opp, comp: m.comp || '', sets, agg: !!m.aggregate,
+      id: m.id, date: m.date || '', year: seasonOf(m), opp: m.opp, comp: m.comp || '', sets, agg: !!m.aggregate,
       score: R.state.setScores.length ? R.state.setsUs + '–' + R.state.setsThem : '',
       team: { c: S.team, sets },
       players: S.players.map((p) => ({ key: keyOf(p.name), num: p.num, name: p.name, pos: p.pos, c: p, sets: m.aggregate ? sets : (setsOf.get(p.num) || new Set()).size })),
@@ -174,12 +181,13 @@
     };
   }
   const ALL = VS.listMatches().map(analyse).sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.opp.localeCompare(b.opp));
-  const label = (r) => `${r.date ? VS.fmtDate(r.date) : 'sans date'} · ${r.opp}`;
+  const sheetOf = (r) => (r.agg && /tableur : /.test(r.comp) ? ' (' + r.comp.replace(/^.*tableur : /, '').replace(/\)\s*$/, '') + ')' : '');
+  const label = (r) => `${r.date ? VS.fmtDate(r.date) : r.year ? 'saison ' + r.year : 'sans date'} — ${r.opp}${sheetOf(r)}`;
 
   /* ---------- Filtres ---------- */
   const years = [...new Set(ALL.map((r) => r.year))].sort();
-  const st = { year: years.filter(Boolean).pop() || '', checked: new Set(), onlyChecked: false, mode: 'tot', player: null, tab: 'Bilan' };
-  $('fYear').innerHTML = '<option value="">Toutes les années</option>' + years.map((y) => `<option value="${y}">${y || 'Sans date'}</option>`).join('');
+  const st = { year: '', checked: new Set(), onlyChecked: false, mode: 'tot', player: null, tab: 'Bilan' };
+  $('fYear').innerHTML = '<option value="">Toutes les saisons</option>' + years.map((y) => `<option value="${y}">${y ? 'Saison ' + y : 'Sans date'}</option>`).join('');
   $('fYear').value = st.year;
   const yearMatches = () => ALL.filter((r) => !st.year || r.year === st.year);
   const shown = () => ALL.filter((r) => st.checked.has(r.id) && (!st.year || r.year === st.year));
@@ -202,10 +210,10 @@
     }));
     if (!map.size) { $('agg').innerHTML = '<div class="empty-note">Aucune statistique pour ce filtre.</div>'; $('aggNote').textContent = ''; aggRows = []; return; }
     const rows = [...map.values()].map((x) => {
-      const a = sum(x.recs, per !== 'tot');
+      const a = sum(x.recs, per === 'set');
       return Object.assign(x, { a, mainPos: Object.entries(x.pos).sort((p, q) => q[1] - p[1])[0][0], pts: val(IND[0], sum(x.recs), 'tot') });
     }).sort((p, q) => q.pts - p.pts || p.name.localeCompare(q.name));
-    const team = sum(S.map((r) => r.team), per !== 'tot');
+    const team = sum(S.map((r) => r.team), per === 'set');
     aggRows = rows.map((r) => [r.name, r.mainPos, r.a.matches, r.a.sets].concat(IND.map((i) => { const v = val(i, r.a, per); return v == null ? '' : i.rate ? Math.round(v * 100) + ' %' : per === 'tot' ? v : fnum(v); })));
     const head1 = GROUPS.map((g) => `<th class="sep c" colspan="${IND.filter((i) => i.grp === g).length}">${g}</th>`).join('');
     let prev = null;
@@ -217,6 +225,7 @@
       <tr class="tot"><td>Équipe</td><td></td><td>${team.matches}</td><td>${team.sets || '–'}</td>${cells(team)}</tr></tbody></table>`;
     $('aggNote').innerHTML = `Joueurs identifiés par leur <b>prénom</b> (les numéros peuvent changer d'un match à l'autre). ${{ tot: 'Totaux sur les matchs cochés.', match: 'Quantités ramenées au nombre de matchs joués ; pourcentages inchangés.', set: 'Quantités ramenées au nombre de sets joués ; pourcentages inchangés.' }[per]}
       Eff. service = (aces − fautes) / services · Eff. attaque = (points − fautes − contrées) / attaques · Points = attaques gagnantes + aces + points de contre · Réception / défense positive = # et + · « Équipe » = total des actions de l'équipe (y compris sans joueur).${S.some((r) => r.agg && !r.sets) && per !== 'tot' ? ' Les matchs importés sans nombre de sets sont ignorés dans ce mode.' : ''}`;
+    if (S.some((r) => r.agg)) $('aggNote').innerHTML += '<br><b>Matchs importés (totaux de l’ancien tableur)</b> : comptés dans les totaux et par match ; absents du mode « par set » et des comparaisons set par set (nombre de sets inconnu).';
   }
   $('btnAggCsv').onclick = () => { if (aggRows.length) VS.downloadCSV(`stats-globales-${st.year || 'toutes'}.csv`, ['Joueur', 'Poste', 'Matchs', 'Sets'].concat(IND.map((i) => i.grp + ' ' + i.label)), aggRows); };
 
@@ -260,7 +269,7 @@
     const S = shown().filter((r) => r.sets > 0), P = pool();
     if (!S.length) { $('team').innerHTML = '<div class="empty-note">Aucun match (avec nombre de sets connu) pour ce filtre.</div>'; return; }
     const ref = sum(P.map((r) => r.team), true);
-    const years = st.year ? st.year : 'toutes années';
+    const years = st.year ? st.year : 'toutes saisons';
     let body = '', last = null;
     IND.forEach((i) => {
       if (i.grp !== last) { last = i.grp; body += `<tr class="grp"><td colspan="${2 + S.length}">${i.grp}</td></tr>`; }

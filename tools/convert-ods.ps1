@@ -6,6 +6,7 @@ param(
   [Parameter(Mandatory = $true)][string]$Sheet,
   [Parameter(Mandatory = $true)][string]$Opp,
   [string]$Date = '',
+[string]$Season = '2025-26',
   [string]$Out = ''
 )
 $ErrorActionPreference = 'Stop'
@@ -185,7 +186,7 @@ foreach ($want in @('P', 'R4', 'C', 'PT', 'R4', 'C')) { $p = $field | Where-Obje
 foreach ($p in $field) { if ($lineup.Count -lt 6 -and -not $used.ContainsKey($p.num)) { $used[$p.num] = 1; $lineup += [int]$p.num } }
 $note = [regex]::Unescape('Match import\u00e9 depuis l\u2019ancien tableur : totaux par joueur uniquement. Pas d\u2019ordre des actions, de score, ni de rotations. Les passes sont attribu\u00e9es au passeur du match.')
 $match = [ordered]@{
-  id = (Uid); opp = $Opp; date = $Date; comp = "Saison 25-26 (tableur : $Sheet)"; createdAt = [long]([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())
+  id = (Uid); opp = $Opp; date = $Date; season = $Season; comp = "Saison 25-26 (tableur : $Sheet)"; createdAt = [long]([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())
   roster = $rosterList
   sets = @([ordered]@{ lineup = $lineup; libero = $(if ($libs) { $libs[0].num } else { $null }); weServeFirst = $true })
   events = $events
