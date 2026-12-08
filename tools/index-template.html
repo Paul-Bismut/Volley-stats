@@ -15,7 +15,7 @@
 VS.header('home', null);
 document.getElementById('list').innerHTML = VS.listMatches().map((m) => {
   const st = VS.replay(m).state;
-  return `<a class="row" href="${VS.STATIC.files[m.id]}"><span><b>vs ${VS.esc(m.opp)}</b> <span class="muted small">${VS.esc(VS.fmtDate(m.date))}${m.comp ? ' · ' + VS.esc(m.comp) : ''}</span></span><span class="sc ${st.setsUs > st.setsThem ? 'w' : 'l'}">${st.setsUs} – ${st.setsThem}</span></a>`;
+  return `<a class="row" href="${VS.STATIC.files[m.id]}"><span><b>vs ${VS.esc(m.opp)}</b> <span class="muted small">${VS.esc(VS.fmtDate(m.date))}${m.comp ? ' · ' + VS.esc(m.comp) : ''}</span></span>${st.aggregate && !st.setScores.length ? '<span class="sc muted">stats saison pr&eacute;c&eacute;dente</span>' : `<span class="sc ${st.setsUs > st.setsThem ? 'w' : 'l'}">${st.setsUs} – ${st.setsThem}</span>`}</a>`;
 }).join('') || '<div class="muted">Aucun match publié.</div>';
 </script>
 </body>

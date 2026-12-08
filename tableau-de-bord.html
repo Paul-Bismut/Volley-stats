@@ -85,6 +85,7 @@
   let events = allEv;
   $('oppTitle').textContent = m.opp;
   $('fSet').innerHTML = '<option value="all">Tous</option>' + [...new Set(allEv.map((e) => e.set))].map((s) => `<option value="${s}">Set ${s}</option>`).join('');
+  if (new Set(allEv.map((e) => e.set)).size < 2) $('fSet').closest('label').hidden = true;
 
   // Les statistiques sont présentées sans lien vers une vidéo externe.
   const clip = (list, label, content, tag) => tag === 'span' ? `<span>${content}</span>` : `<td class="">${content}</td>`;
@@ -101,6 +102,14 @@
     renderMatch(); renderKpis(S, O); renderGrades(); renderTable(S); renderCmp(S, O, oppEv); renderDist(); renderAtt(S); renderRec(S); renderScore(); renderPts(); renderRot();
   }
   function renderMatch() {
+    if (st.aggregate) {
+      const ag = m.aggregate || {};
+      $('match').innerHTML = `<div><div class="muted small">${VS.esc(VS.fmtDate(m.date))}${m.comp ? ' · ' + VS.esc(m.comp) : ''} · saison précédente (totaux importés)</div>
+        <div class="res"><span class="them">vs ${VS.esc(m.opp)}</span>${st.setScores.length ? ` <span class="us">${st.setsUs}</span> <span class="muted">–</span> <span class="them">${st.setsThem}</span>` : ''}</div>
+        <div class="muted small" style="margin-top:4px;max-width:760px">${VS.esc(ag.note || 'Statistiques saisies à la main : totaux par joueur, sans ordre des actions. Pas de score reconstitué, ni de rotations, ni d\'échanges.')}</div></div>
+        <div class="setchips">${st.setScores.map((s) => `<span class="${s.us > s.them ? 'w' : 'l'}">Set ${s.set} : ${s.us}–${s.them}</span>`).join('')}</div>`;
+      return;
+    }
     $('match').innerHTML = `<div><div class="muted small">${VS.esc(VS.fmtDate(m.date))}${m.comp ? ' · ' + VS.esc(m.comp) : ''} · ${m.events.filter(VS.isAction).length} action(s) saisie(s)</div>
       <div class="res"><span class="us">Nous ${st.setsUs}</span> <span class="muted">–</span> <span class="them">${st.setsThem} ${VS.esc(m.opp)}</span></div></div>
       <div class="setchips">${st.setScores.map((s) => `<span class="${s.us > s.them ? 'w' : 'l'}">Set ${s.set} : ${s.us}–${s.them}</span>`).join('')}${st.over ? '' : `<span>Set ${st.set} en cours : ${st.us}–${st.them}</span>`}</div>`;
@@ -113,13 +122,19 @@
     const soW = so.filter((e) => e.winner === 'us').length, bpW = bp.filter((e) => e.winner === 'us').length;
     const won = pts.filter((e) => e.winner === 'us').length;
     const oppErr = events.filter((e) => e.winner === 'us' && VS.teamOf(e) === 'them').length;
+    const agg = !!st.aggregate;
     $('kpis').innerHTML = [
       kpi(VS.pct(T.attEff), 'Efficacité attaque', `${T.kill} pts / ${T.attTot} attaques · réussite ${VS.pct(T.killPct)}`),
       kpi(VS.pct(T.recPosPct), 'Réception positive', `${T.recPos}/${T.recTot} · parfaite ${VS.pct(T.recPerfPct)} · ${T.recErr} aces subis`),
       kpi(`${T.ace} / ${T.srvErr}`, 'Aces / fautes de service', `${T.srvTot} services · eff. ${VS.pct(T.srvEff)}`),
       kpi(T.blkPts, 'Points de contre', `${T.blkTot} contres touchés`),
-      kpi(`${won} / ${pts.length - won}`, 'Points gagnés / perdus', `dont ${oppErr} fautes adverses · ${T.errs} fautes directes`),
-      kpi(VS.pct(so.length ? soW / so.length : null), 'Side-out', `${soW}/${so.length} en réception · break ${VS.pct(bp.length ? bpW / bp.length : null)} (${bpW}/${bp.length})`),
+      ...(agg ? [
+        kpi(won, 'Points marqués relevés', `dont ${oppErr} fautes adverses · points adverses non relevés`),
+        kpi(T.errs, 'Fautes directes', 'service, attaque, autres'),
+      ] : [
+        kpi(`${won} / ${pts.length - won}`, 'Points gagnés / perdus', `dont ${oppErr} fautes adverses · ${T.errs} fautes directes`),
+        kpi(VS.pct(so.length ? soW / so.length : null), 'Side-out', `${soW}/${so.length} en réception · break ${VS.pct(bp.length ? bpW / bp.length : null)} (${bpW}/${bp.length})`),
+      ]),
     ].join('');
   }
   function renderTable(S) {
@@ -251,6 +266,7 @@
     $('chRec').innerHTML = hbars(list.map((p) => ({ label: `#${p.num} ${p.name}`, p, parts: VS.GRADE_ORDER.map((g) => ({ v: p.R[g] / p.R.tot, c: VS.GRADES[g].color, t: `${g} : ${p.R[g]}` })) })), (it) => `${VS.pct(it.p.d.recPosPct)} · ${it.p.R.tot}`, 1);
   }
   function renderScore() {
+    if (st.aggregate) { $('chScore').innerHTML = '<div class="empty-note">Non disponible : les actions importées n\'ont pas d\'ordre.</div>'; return; }
     const sr = {};
     events.filter((e) => e.winner).forEach((e) => { (sr[e.set] = sr[e.set] || []).push(e); });
     const sets = Object.keys(sr);
@@ -273,6 +289,7 @@
     $('chPts').innerHTML = `<div class="muted small">Points gagnés (${tw})</div>${b(won, tw, '#3b82f6')}<div class="muted small" style="margin-top:10px">Points perdus (${tl})</div>${b(lost, tl, '#ef4444')}`;
   }
   function renderRot() {
+    if (st.aggregate) { $('chRot').innerHTML = '<div class="empty-note">Non disponible : les actions importées n\'ont pas de rotation.</div>'; return; }
     const pts = events.filter((e) => e.winner);
     const rows = [1, 6, 5, 4, 3, 2].map((r) => {
       const l = pts.filter((e) => e.srot === r), rec = l.filter((e) => !e.weServed), srv = l.filter((e) => e.weServed);

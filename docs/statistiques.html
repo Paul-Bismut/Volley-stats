@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Statistiques globales — VolleyStats</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .wrap{padding:8px 16px 30px;display:flex;flex-direction:column;gap:14px}
+  select.src{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:6px;max-width:320px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+  .chip{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:13px;cursor:pointer;user-select:none}
+  .chip.on{border-color:var(--accent);background:#2a2410}
+  .chip input{margin:0;accent-color:var(--accent)}
+  .vs-table td.sep,.vs-table th.sep{border-left:1px solid var(--line)}
+  .vs-table th.c{text-align:center}
+  .vs-table td.d{font-size:12px;color:var(--muted)}
+  .vs-table td.ref,.vs-table tr.ref td{background:rgba(255,183,3,.07);font-weight:600}
+  .vs-table tr.tot td{border-top:2px solid var(--line);font-weight:600}
+  .vs-table tr.grp td{padding-top:14px;color:var(--accent);font-weight:700;border-bottom:1px solid var(--line);text-align:left}
+  .pos{color:#86efac}.neg{color:#fca5a5}.neu{color:var(--muted)}
+  .cell small{display:block;font-size:11px;line-height:1.2}
+  .cell b{font-family:Consolas,monospace}
+  .help{margin:6px 0 0}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-bottom:10px}
+  .kpi{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .kpi .v{font:700 24px/1.1 Consolas,monospace;color:var(--accent)}
+  .kpi .l{font-size:13px;font-weight:600;margin-top:2px}
+  .kpi .s{font-size:12px;color:var(--muted)}
+  .kpi .v2{font:700 18px/1.1 Consolas,monospace;color:#fca5a5}
+</style>
+</head>
+<body>
+<div class="page-head">
+  <div>
+    <h1>Statistiques globales</h1>
+    <p class="muted">Cumul par joueur, comparaison de chaque match à la moyenne du joueur, de son poste et de l'équipe, moyennes de fautes, contres et aces par set.</p>
+  </div>
+  <div class="head-actions">
+    <label class="muted small">Année <select class="src" id="fYear"></select></label>
+    <button class="vs-btn sm" onclick="window.print()">Imprimer / PDF</button>
+  </div>
+</div>
+<div class="wrap" id="wrap">
+  <div class="panel">
+    <div class="panel-h"><h3>Matchs pris en compte</h3>
+      <div class="head-actions"><button class="vs-btn sm" id="btnAll">Tout cocher</button><button class="vs-btn sm" id="btnNone">Tout décocher</button></div></div>
+    <div class="chips" id="matchChips"></div>
+    <label class="check"><input type="checkbox" id="onlyChecked"> Calculer les moyennes de référence (joueur, poste, équipe) uniquement sur les matchs cochés (sinon : tous les matchs de l'année)</label>
+  </div>
+
+  <div class="panel" id="secAgg">
+    <div class="panel-h"><h3>1 · Cumul par joueur</h3>
+      <div class="head-actions"><label class="muted small">Affichage <select class="src" id="aMode"><option value="tot">Totaux</option><option value="match">Moyenne par match joué</option><option value="set">Moyenne par set joué</option></select></label>
+      <button class="vs-btn sm" id="btnAggCsv">Exporter CSV</button></div></div>
+    <div class="table-wrap" id="agg"></div>
+    <p class="muted small help" id="aggNote"></p>
+  </div>
+
+  <div class="panel" id="secPlayer">
+    <div class="panel-h"><h3>2 · Un joueur, match par match : comparé à lui-même et à son poste</h3>
+      <label class="muted small">Joueur <select class="src" id="pSel"></select></label></div>
+    <div class="tabs" id="pTabs"></div>
+    <div class="table-wrap" id="player"></div>
+    <p class="muted small help">Les quantités sont ramenées <b>par set joué</b> (un set est « joué » si le joueur y a au moins une action) ; les pourcentages sont calculés sur l'ensemble des actions.
+      « Moy. perso » = moyenne du joueur sur les matchs de référence ; « Moy. poste » = moyenne des <b>autres</b> joueurs du même poste (poste dans l'effectif du match) sur ces mêmes matchs.
+      Vert = mieux que la référence, rouge = moins bien (une faute en moins est en vert).</p>
+  </div>
+
+  <div class="panel" id="secTeam">
+    <div class="panel-h"><h3>3 · Notre équipe, match par match : comparée à la moyenne de l'année</h3></div>
+    <div class="table-wrap" id="team"></div>
+    <p class="muted small help">Quantités <b>par set</b> pour l'équipe, pourcentages sur l'ensemble des actions. La moyenne de l'année est calculée sur tous les matchs de l'année sélectionnée (ou sur les matchs cochés, selon l'option ci-dessus). Sous chaque valeur : écart par rapport à cette moyenne.</p>
+  </div>
+
+  <div class="panel" id="secSet">
+    <div class="panel-h"><h3>4 · Fautes, contres et aces par set : notre équipe et les adversaires</h3></div>
+    <div class="kpis" id="setKpis"></div>
+    <div class="table-wrap" id="setSum"></div>
+    <h3 style="margin-top:14px">Détail match par match</h3>
+    <div class="table-wrap" id="setDet"></div>
+    <p class="muted small help" id="setNote"></p>
+  </div>
+</div>
+<script src="data/matches.js"></script>
+<script src="assets/core.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  VS.header('global', null);
+
+  /* ---------- Indicateurs : une seule définition pour les 4 sections ---------- */
+  const IND = [];
+  const cnt = (grp, id, label, good, f) => IND.push({ grp, id, label, good, f });
+  const rate = (grp, id, label, good, num, den) => IND.push({ grp, id, label, good, num, den, rate: true });
+  cnt('Bilan', 'pts', 'Points', 1, (c) => c.S['#'] + c.A['#'] + c.B['#']);
+  cnt('Bilan', 'errs', 'Fautes', -1, (c) => c.S['='] + c.R['='] + c.A['='] + c.A['/'] + c.B['='] + c.E['='] + c.X['='] + c.misc);
+  cnt('Service', 'sTot', 'Services', 0, (c) => c.S.tot);
+  cnt('Service', 'ace', 'Aces', 1, (c) => c.S['#']);
+  cnt('Service', 'sErr', 'Fautes', -1, (c) => c.S['=']);
+  rate('Service', 'sEff', 'Eff.', 1, (c) => c.S['#'] - c.S['='], (c) => c.S.tot);
+  cnt('Réception', 'rTot', 'Réceptions', 0, (c) => c.R.tot);
+  rate('Réception', 'rPos', 'Positive', 1, (c) => c.R['#'] + c.R['+'], (c) => c.R.tot);
+  rate('Réception', 'rPerf', 'Parfaite', 1, (c) => c.R['#'], (c) => c.R.tot);
+  cnt('Réception', 'rErr', 'Aces subis', -1, (c) => c.R['=']);
+  cnt('Passe', 'eTot', 'Passes', 0, (c) => c.E.tot);
+  cnt('Passe', 'eErr', 'Fautes', -1, (c) => c.E['=']);
+  cnt('Attaque', 'aTot', 'Attaques', 0, (c) => c.A.tot);
+  cnt('Attaque', 'kill', 'Points', 1, (c) => c.A['#']);
+  cnt('Attaque', 'aErr', 'Fautes', -1, (c) => c.A['=']);
+  cnt('Attaque', 'aBlk', 'Contrées', -1, (c) => c.A['/']);
+  rate('Attaque', 'aKill', 'Réussite', 1, (c) => c.A['#'], (c) => c.A.tot);
+  rate('Attaque', 'aEff', 'Eff.', 1, (c) => c.A['#'] - c.A['='] - c.A['/'], (c) => c.A.tot);
+  cnt('Contre', 'bTot', 'Touchés', 0, (c) => c.B.tot);
+  cnt('Contre', 'bPts', 'Points', 1, (c) => c.B['#']);
+  cnt('Défense', 'dTot', 'Défenses', 0, (c) => c.D.tot);
+  rate('Défense', 'dPos', 'Positive', 1, (c) => c.D['#'] + c.D['+'], (c) => c.D.tot);
+  cnt('Défense', 'dErr', 'Balles tombées', -1, (c) => c.D['=']);
+  cnt('Relance', 'xTot', 'Relances', 0, (c) => c.X.tot);
+  rate('Relance', 'xPos', 'Positive', 1, (c) => c.X['#'] + c.X['+'], (c) => c.X.tot);
+  const GROUPS = [...new Set(IND.map((i) => i.grp))];
+
+  const blank = () => { const c = { misc: 0, total: 0 }; VS.SKILL_ORDER.forEach((s) => { c[s] = { '#': 0, '+': 0, '!': 0, '-': 0, '/': 0, '=': 0, tot: 0 }; }); return c; };
+  const addTo = (a, b) => { a.misc += b.misc; a.total += b.total; VS.SKILL_ORDER.forEach((s) => { for (const k in a[s]) a[s][k] += b[s][k]; }); };
+  /** Somme d'enregistrements {c, sets} ; withSets = ne garder que ceux dont le nombre de sets est connu. */
+  function sum(list, withSets) {
+    const a = { c: blank(), sets: 0, matches: 0 };
+    list.forEach((r) => { if (withSets && !(r.sets > 0)) return; addTo(a.c, r.c); a.sets += r.sets || 0; a.matches++; });
+    return a;
+  }
+  /** Valeur d'un indicateur : per = 'tot' | 'match' | 'set' (ignoré pour les pourcentages) */
+  function val(ind, a, per) {
+    if (ind.rate) { const d = ind.den(a.c); return d ? ind.num(a.c) / d : null; }
+    const v = ind.f(a.c);
+    if (per === 'tot') return v;
+    const div = per === 'set' ? a.sets : a.matches;
+    return div > 0 ? v / div : null;
+  }
+  const fnum = (v, dec) => (v == null ? '–' : (dec != null ? v.toFixed(dec) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2)).replace('.', ','));
+  const fval = (ind, v, per) => (v == null ? '–' : ind.rate ? VS.pct(v) : per === 'tot' ? String(v) : fnum(v));
+  function fdelta(ind, a, b, per) {
+    const va = val(ind, a, per), vb = val(ind, b, per);
+    if (va == null || vb == null) return { txt: '', cls: 'neu' };
+    const d = va - vb;
+    let n, txt;
+    if (ind.rate) { n = Math.round(d * 100); txt = (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n) + ' pts'; }
+    else { n = Math.round(d * 100); txt = (n > 0 ? '+' : n < 0 ? '−' : '±') + fnum(Math.abs(d)); }
+    const cls = n === 0 || !ind.good ? 'neu' : (n > 0) === (ind.good > 0) ? 'pos' : 'neg';
+    return { txt, cls };
+  }
+
+  /* ---------- Analyse de chaque match ---------- */
+  const keyOf = (name) => String(name || '').trim().toLowerCase();
+  const FAULT_US = ['S', 'A', 'B', 'F', 'E', 'X'], FAULT_THEM = ['S', 'A', 'F', 'E', 'X'];
+  function analyse(m) {
+    const R = VS.replay(m);                       // fixe aussi l'effectif utilisé par computeStats
+    const events = R.events.filter((e) => !e.ignored);
+    const S = VS.computeStats(events, 'us');
+    const O = VS.computeStats(VS.deriveOpp(events), 'them');
+    const actions = events.filter((e) => VS.isAction(e));
+    const setsOf = new Map();
+    actions.filter((e) => VS.teamOf(e) === 'us' && e.player).forEach((e) => { if (!setsOf.has(e.player)) setsOf.set(e.player, new Set()); setsOf.get(e.player).add(e.set); });
+    let sets;
+    if (m.aggregate) sets = R.state.setScores.length;            // totaux importés : nombre de sets inconnu = 0
+    else sets = new Set(events.filter((e) => VS.isAction(e) || e.kind === 'point').map((e) => e.set)).size;
+    const fl = (team, list) => actions.filter((e) => VS.teamOf(e) === team && e.grade === '=' && list.includes(e.skill)).length;
+    return {
+      id: m.id, date: m.date || '', year: m.date ? m.date.slice(0, 4) : '', opp: m.opp, comp: m.comp || '', sets, agg: !!m.aggregate,
+      score: R.state.setScores.length ? R.state.setsUs + '–' + R.state.setsThem : '',
+      team: { c: S.team, sets },
+      players: S.players.map((p) => ({ key: keyOf(p.name), num: p.num, name: p.name, pos: p.pos, c: p, sets: m.aggregate ? sets : (setsOf.get(p.num) || new Set()).size })),
+      faultsUs: fl('us', FAULT_US), faultsThem: fl('them', FAULT_THEM),
+      blocksUs: S.team.B['#'], blocksThem: O.team.B['#'],
+      acesUs: S.team.S['#'], acesThem: O.team.S['#'],
+    };
+  }
+  const ALL = VS.listMatches().map(analyse).sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.opp.localeCompare(b.opp));
+  const label = (r) => `${r.date ? VS.fmtDate(r.date) : 'sans date'} · ${r.opp}`;
+
+  /* ---------- Filtres ---------- */
+  const years = [...new Set(ALL.map((r) => r.year))].sort();
+  const st = { year: years.filter(Boolean).pop() || '', checked: new Set(), onlyChecked: false, mode: 'tot', player: null, tab: 'Bilan' };
+  $('fYear').innerHTML = '<option value="">Toutes les années</option>' + years.map((y) => `<option value="${y}">${y || 'Sans date'}</option>`).join('');
+  $('fYear').value = st.year;
+  const yearMatches = () => ALL.filter((r) => !st.year || r.year === st.year);
+  const shown = () => ALL.filter((r) => st.checked.has(r.id) && (!st.year || r.year === st.year));
+  const pool = () => (st.onlyChecked ? shown() : yearMatches());
+  function resetChecked() { st.checked = new Set(yearMatches().map((r) => r.id)); }
+
+  function renderChips() {
+    $('matchChips').innerHTML = yearMatches().map((r) => `<label class="chip ${st.checked.has(r.id) ? 'on' : ''}"><input type="checkbox" data-m="${r.id}" ${st.checked.has(r.id) ? 'checked' : ''}>${VS.esc(label(r))}${r.score ? ` <span class="muted small">${r.score}</span>` : ''}${r.agg ? ' <span class="muted small">(totaux)</span>' : ''}</label>`).join('') || '<span class="muted">Aucun match.</span>';
+  }
+  function renderAll() { renderChips(); renderAgg(); renderPlayerSel(); renderPlayer(); renderTeam(); renderSet(); }
+
+  /* ---------- 1 · Cumul par joueur ---------- */
+  let aggRows = [];
+  function renderAgg() {
+    const per = st.mode, S = shown();
+    const map = new Map();
+    S.forEach((r) => r.players.forEach((p) => {
+      if (!map.has(p.key)) map.set(p.key, { key: p.key, name: p.name, nums: new Set(), pos: {}, recs: [] });
+      const x = map.get(p.key); x.nums.add(p.num); x.pos[p.pos || '?'] = (x.pos[p.pos || '?'] || 0) + 1; x.recs.push(p);
+    }));
+    if (!map.size) { $('agg').innerHTML = '<div class="empty-note">Aucune statistique pour ce filtre.</div>'; $('aggNote').textContent = ''; aggRows = []; return; }
+    const rows = [...map.values()].map((x) => {
+      const a = sum(x.recs, per !== 'tot');
+      return Object.assign(x, { a, mainPos: Object.entries(x.pos).sort((p, q) => q[1] - p[1])[0][0], pts: val(IND[0], sum(x.recs), 'tot') });
+    }).sort((p, q) => q.pts - p.pts || p.name.localeCompare(q.name));
+    const team = sum(S.map((r) => r.team), per !== 'tot');
+    aggRows = rows.map((r) => [r.name, r.mainPos, r.a.matches, r.a.sets].concat(IND.map((i) => { const v = val(i, r.a, per); return v == null ? '' : i.rate ? Math.round(v * 100) + ' %' : per === 'tot' ? v : fnum(v); })));
+    const head1 = GROUPS.map((g) => `<th class="sep c" colspan="${IND.filter((i) => i.grp === g).length}">${g}</th>`).join('');
+    let prev = null;
+    const head2 = IND.map((i) => { const sep = i.grp !== prev ? ' sep' : ''; prev = i.grp; return `<th class="${sep.trim()}">${i.label}</th>`; }).join('');
+    const cells = (a) => { let p = null; return IND.map((i) => { const sep = i.grp !== p ? ' class="sep"' : ''; p = i.grp; return `<td${sep}>${fval(i, val(i, a, per), per)}</td>`; }).join(''); };
+    const posTag = (p) => (VS.POSITIONS[p] ? p : '');
+    $('agg').innerHTML = `<table class="vs-table"><thead><tr><th></th><th></th><th></th><th></th>${head1}</tr><tr><th>Joueur</th><th>Poste</th><th title="Matchs joués">M</th><th title="Sets joués">S</th>${head2}</tr></thead><tbody>
+      ${rows.map((r) => `<tr><td><b>${VS.esc(r.name)}</b></td><td class="muted small">${posTag(r.mainPos)}</td><td>${r.a.matches}</td><td>${r.a.sets || '–'}</td>${cells(r.a)}</tr>`).join('')}
+      <tr class="tot"><td>Équipe</td><td></td><td>${team.matches}</td><td>${team.sets || '–'}</td>${cells(team)}</tr></tbody></table>`;
+    $('aggNote').innerHTML = `Joueurs identifiés par leur <b>prénom</b> (les numéros peuvent changer d'un match à l'autre). ${{ tot: 'Totaux sur les matchs cochés.', match: 'Quantités ramenées au nombre de matchs joués ; pourcentages inchangés.', set: 'Quantités ramenées au nombre de sets joués ; pourcentages inchangés.' }[per]}
+      Eff. service = (aces − fautes) / services · Eff. attaque = (points − fautes − contrées) / attaques · Points = attaques gagnantes + aces + points de contre · Réception / défense positive = # et + · « Équipe » = total des actions de l'équipe (y compris sans joueur).${S.some((r) => r.agg && !r.sets) && per !== 'tot' ? ' Les matchs importés sans nombre de sets sont ignorés dans ce mode.' : ''}`;
+  }
+  $('btnAggCsv').onclick = () => { if (aggRows.length) VS.downloadCSV(`stats-globales-${st.year || 'toutes'}.csv`, ['Joueur', 'Poste', 'Matchs', 'Sets'].concat(IND.map((i) => i.grp + ' ' + i.label)), aggRows); };
+
+  /* ---------- 2 · Joueur : match vs sa moyenne vs son poste ---------- */
+  function renderPlayerSel() {
+    const map = new Map();
+    shown().forEach((r) => r.players.forEach((p) => { if (!map.has(p.key)) map.set(p.key, p.name); }));
+    const list = [...map.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+    if (!list.some(([k]) => k === st.player)) st.player = list.length ? list[0][0] : null;
+    $('pSel').innerHTML = list.map(([k, n]) => `<option value="${VS.esc(k)}" ${k === st.player ? 'selected' : ''}>${VS.esc(n)}</option>`).join('');
+  }
+  $('pTabs').innerHTML = GROUPS.map((g) => `<button class="tab ${g === st.tab ? 'active' : ''}" data-g="${g}">${g}</button>`).join('');
+  $('pTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-g]'); if (!b) return; st.tab = b.dataset.g; document.querySelectorAll('#pTabs .tab').forEach((x) => x.classList.toggle('active', x === b)); renderPlayer(); });
+  function renderPlayer() {
+    const key = st.player;
+    const rows = shown().map((r) => ({ r, p: r.players.find((p) => p.key === key) })).filter((x) => x.p && x.p.sets > 0);
+    if (!key || !rows.length) { $('player').innerHTML = '<div class="empty-note">Aucun match avec des actions de ce joueur pour ce filtre.</div>'; return; }
+    const P = pool();
+    const own = sum(P.map((r) => r.players.find((p) => p.key === key)).filter(Boolean), true);
+    const peers = (pos) => sum([].concat(...P.map((r) => r.players.filter((p) => p.key !== key && p.pos === pos))), true);
+    const cols = IND.filter((i) => i.grp === st.tab);
+    const mainPos = (() => { const c = {}; rows.forEach((x) => { c[x.p.pos] = (c[x.p.pos] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]; })();
+    const peerMain = peers(mainPos);
+    const head1 = `<tr><th></th><th></th><th></th>${cols.map((i) => `<th class="sep c" colspan="3">${i.label}</th>`).join('')}</tr>`;
+    const head2 = `<tr><th>Match</th><th>Poste</th><th title="Sets joués">Sets</th>${cols.map(() => '<th class="sep">Match</th><th>vs perso</th><th>vs poste</th>').join('')}</tr>`;
+    const body = rows.map(({ r, p }) => {
+      const pe = peers(p.pos);
+      return `<tr><td>${VS.esc(label(r))} <span class="muted small">${r.score}</span></td><td class="muted small">${p.pos}</td><td>${p.sets}</td>${cols.map((i) => {
+        const a = { c: p.c, sets: p.sets, matches: 1 };
+        const d1 = fdelta(i, a, own, 'set'), d2 = pe.sets ? fdelta(i, a, pe, 'set') : { txt: '', cls: 'neu' };
+        return `<td class="sep"><b>${fval(i, val(i, a, 'set'), 'set')}</b></td><td class="d ${d1.cls}">${d1.txt}</td><td class="d ${d2.cls}">${d2.txt}</td>`;
+      }).join('')}</tr>`;
+    }).join('');
+    const ref = (title, a, pos) => `<tr class="ref"><td>${title}</td><td class="muted small">${pos}</td><td>${a.sets || '–'}</td>${cols.map((i) => `<td class="sep">${fval(i, val(i, a, 'set'), 'set')}</td><td></td><td></td>`).join('')}</tr>`;
+    $('player').innerHTML = `<table class="vs-table"><thead>${head1}${head2}</thead><tbody>${body}${ref('Moy. perso', own, '')}${peerMain.sets ? ref(`Moy. poste (${mainPos}) · ${new Set([].concat(...P.map((r) => r.players.filter((p) => p.key !== key && p.pos === mainPos).map((p) => p.key)))).size} autre(s) joueur(s)`, peerMain, mainPos) : `<tr class="ref"><td colspan="${3 + cols.length * 3}">Pas d'autre joueur au poste ${mainPos} sur ces matchs.</td></tr>`}</tbody></table>`;
+  }
+  $('pSel').onchange = () => { st.player = $('pSel').value; renderPlayer(); };
+
+  /* ---------- 3 · Équipe : match vs moyenne de l'année ---------- */
+  function renderTeam() {
+    const S = shown().filter((r) => r.sets > 0), P = pool();
+    if (!S.length) { $('team').innerHTML = '<div class="empty-note">Aucun match (avec nombre de sets connu) pour ce filtre.</div>'; return; }
+    const ref = sum(P.map((r) => r.team), true);
+    const years = st.year ? st.year : 'toutes années';
+    let body = '', last = null;
+    IND.forEach((i) => {
+      if (i.grp !== last) { last = i.grp; body += `<tr class="grp"><td colspan="${2 + S.length}">${i.grp}</td></tr>`; }
+      body += `<tr><td>${i.label}</td><td class="sep ref"><b>${fval(i, val(i, ref, 'set'), 'set')}</b></td>${S.map((r) => {
+        const a = { c: r.team.c, sets: r.sets, matches: 1 }, d = fdelta(i, a, ref, 'set');
+        return `<td class="cell"><b>${fval(i, val(i, a, 'set'), 'set')}</b><small class="${d.cls}">${d.txt}</small></td>`;
+      }).join('')}</tr>`;
+    });
+    $('team').innerHTML = `<table class="vs-table"><thead><tr><th>Indicateur</th><th class="sep" style="background:rgba(255,183,3,.07)">Moy. ${years}<br><span class="small">${ref.matches} match(s)</span></th>${S.map((r) => `<th>${VS.esc(r.opp)}<br><span class="small">${r.date ? VS.fmtDate(r.date) : ''} ${r.score}</span></th>`).join('')}</tr></thead><tbody>${body}</tbody></table>`;
+  }
+
+  /* ---------- 4 · Fautes / contres / aces par set ---------- */
+  function renderSet() {
+    const S = shown().filter((r) => r.sets > 0);
+    if (!S.length) { $('setKpis').innerHTML = ''; $('setSum').innerHTML = '<div class="empty-note">Aucun match (avec nombre de sets connu) pour ce filtre.</div>'; $('setDet').innerHTML = ''; $('setNote').textContent = ''; return; }
+    const sets = S.reduce((n, r) => n + r.sets, 0);
+    const T = (k) => S.reduce((n, r) => n + r[k], 0);
+    const per = (n, s) => (s ? n / s : null);
+    const KINDS = [['Fautes', 'faults', -1], ['Contres (points)', 'blocks', 1], ['Aces', 'aces', 1]];
+    const ln = (kind) => { const us = T(kind + 'Us'), them = T(kind + 'Them'); return { us, them, pus: per(us, sets), pthem: per(them, sets), pall: per(us + them, 2 * sets) }; };
+    const cls = (a, b, good) => (a === b || a == null || b == null ? 'neu' : (a > b) === (good > 0) ? 'pos' : 'neg');
+    $('setKpis').innerHTML = KINDS.map(([l, k, g]) => { const x = ln(k); return `<div class="kpi"><div class="l">${l} par set</div><div class="v">${fnum(x.pus)} <span class="small muted">nous</span></div><div class="v2">${fnum(x.pthem)} <span class="small muted">adversaires</span></div><div class="s">sur ${sets} sets · ${S.length} match(s)</div></div>`; }).join('');
+    $('setSum').innerHTML = `<table class="vs-table" style="max-width:900px"><thead><tr><th></th><th class="c sep" colspan="2">Notre équipe</th><th class="c sep" colspan="2">Adversaires (cumul)</th><th class="c sep">Toutes équipes</th></tr>
+      <tr><th>Indicateur</th><th class="sep">Total</th><th>Par set</th><th class="sep">Total</th><th>Par set</th><th class="sep">Moy. par équipe et par set</th></tr></thead><tbody>
+      ${KINDS.map(([l, k, g]) => { const x = ln(k); return `<tr><td>${l}</td><td class="sep">${x.us}</td><td><b class="${cls(x.pus, x.pthem, g)}">${fnum(x.pus)}</b></td><td class="sep">${x.them}</td><td><b class="${cls(x.pthem, x.pus, g)}">${fnum(x.pthem)}</b></td><td class="sep">${fnum(x.pall)}</td></tr>`; }).join('')}
+      <tr class="tot"><td>Sets joués</td><td colspan="5">${sets}</td></tr></tbody></table>`;
+    const c2 = (a, b, s, g) => `<td class="sep"><b class="${cls(per(a, s), per(b, s), g)}">${fnum(per(a, s))}</b> <span class="muted small">${a}</span></td><td><b class="${cls(per(b, s), per(a, s), g)}">${fnum(per(b, s))}</b> <span class="muted small">${b}</span></td>`;
+    $('setDet').innerHTML = `<table class="vs-table"><thead><tr><th></th><th></th><th class="c sep" colspan="2">Fautes / set</th><th class="c sep" colspan="2">Contres / set</th><th class="c sep" colspan="2">Aces / set</th></tr>
+      <tr><th>Match</th><th>Sets</th><th class="sep">Nous</th><th>Adv.</th><th class="sep">Nous</th><th>Adv.</th><th class="sep">Nous</th><th>Adv.</th></tr></thead><tbody>
+      ${S.map((r) => `<tr><td>${VS.esc(label(r))} <span class="muted small">${r.score}</span></td><td>${r.sets}</td>${c2(r.faultsUs, r.faultsThem, r.sets, -1)}${c2(r.blocksUs, r.blocksThem, r.sets, 1)}${c2(r.acesUs, r.acesThem, r.sets, 1)}</tr>`).join('')}</tbody></table>`;
+    $('setNote').innerHTML = `<b>Fautes</b> : service, attaque, filet au contre, passe, relance et fautes diverses (comme dans le comparatif du tableau de bord). Côté adversaire, seules les fautes saisies sont comptées (service, attaque, autres) : c'est un minimum.
+      <b>Contres adverses</b> = nos attaques contrées ; <b>aces adverses</b> = nos aces subis + aces adverses saisis. Vert = meilleure des deux équipes (moins de fautes, plus de contres / d'aces).`;
+  }
+
+  /* ---------- Événements ---------- */
+  $('fYear').onchange = () => { st.year = $('fYear').value; resetChecked(); renderAll(); };
+  $('matchChips').addEventListener('change', (e) => { const i = e.target.closest('[data-m]'); if (!i) return; if (i.checked) st.checked.add(i.dataset.m); else st.checked.delete(i.dataset.m); renderAll(); });
+  $('btnAll').onclick = () => { resetChecked(); renderAll(); };
+  $('btnNone').onclick = () => { st.checked = new Set(); renderAll(); };
+  $('onlyChecked').onchange = () => { st.onlyChecked = $('onlyChecked').checked; renderAll(); };
+  $('aMode').onchange = () => { st.mode = $('aMode').value; renderAgg(); };
+
+  if (!ALL.length) { $('wrap').innerHTML = '<div class="panel empty-note">Aucun match. <a href="index.html">Créez un match</a> ou un match d\'exemple.</div>'; return; }
+  resetChecked();
+  renderAll();
+})();
+</script>
+</body>
+</html>

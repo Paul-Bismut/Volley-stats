@@ -121,6 +121,7 @@
   const $ = (id) => document.getElementById(id);
   const m = VS.currentMatch();
   if (!m) { location.href = 'index.html'; return; }
+  if (m.aggregate) { location.replace('tableau-de-bord.html'); return; }
   VS.save('current', m.id); VS.header('entry', m);
   const roster = VS.useMatchRoster(m);
   let R, st, view = VS.load('playerView', 'rotation'), tab = 'log', configOpen = false, flashId = null;

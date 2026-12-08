@@ -50,7 +50,7 @@
     $('list').innerHTML = list.map((m) => {
       const st = VS.replay(m).state;
       const n = m.events.filter((e) => VS.isAction(e)).length;
-      const res = st.setScores.length ? `<span class="res ${st.setsUs > st.setsThem ? 'win' : st.setsThem > st.setsUs ? 'loss' : ''}">${st.setsUs} – ${st.setsThem}</span>${st.over ? '' : ' <span class="muted small">en cours</span>'}` : '<span class="muted">non commencé</span>';
+      const res = st.setScores.length ? `<span class="res ${st.setsUs > st.setsThem ? 'win' : st.setsThem > st.setsUs ? 'loss' : ''}">${st.setsUs} – ${st.setsThem}</span>${st.over ? '' : ' <span class="muted small">en cours</span>'}` : st.aggregate ? '<span class="muted">saison pr&eacute;c&eacute;dente</span>': '<span class="muted">non commencé</span>';
       return `<div class="m-row"><span class="muted">${VS.esc(VS.fmtDate(m.date))}</span>
         <div><div class="opp">vs ${VS.esc(m.opp)}</div><div class="muted small">${VS.esc(m.comp || '')}${st.setScores.length ? ' · ' + st.setScores.map((s) => s.us + '–' + s.them).join(', ') : ''}</div></div>
         <div>${res}</div><span class="muted small">${n} action(s)</span>

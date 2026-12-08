@@ -182,9 +182,25 @@
   /* ================= Rejeu : score, sets, rotations, service =================
      Les événements sont rejoués dans l'ordre de saisie ; le set, le score, la rotation
      et « qui sert » sont recalculés à chaque fois (une annulation corrige donc tout). */
+  /* Match importe d'anciennes statistiques (totaux par joueur, sans ordre des actions) :
+     pas de score ni de rotation reconstitues ; chaque action forme son propre echange. */
+  function replayAggregate(m, roster) {
+    const ag = m.aggregate || {};
+    const st = { set: 1, us: 0, them: 0, setsUs: 0, setsThem: 0, setScores: [], over: false, rally: 1, needsConfig: false, aggregate: true };
+    (ag.setScores || []).forEach((s, i) => { st.setScores.push({ set: i + 1, us: s.us, them: s.them }); if (s.us > s.them) st.setsUs++; else if (s.them > s.us) st.setsThem++; });
+    const out = m.events.map((ev, i) => {
+      const a = Object.assign({}, ev, { set: ev.set || 1, rally: i + 1, rot: 1, srot: 1, weServed: 'weServed' in ev ? ev.weServed : undefined, us: 0, them: 0 });
+      const w = VS.evOutcome(ev); if (w) a.winner = w;
+      return a;
+    });
+    st.cfg = (m.sets && m.sets[0]) || { lineup: roster.slice(0, 6).map((p) => p.num), libero: null, weServeFirst: true };
+    st.base = st.cfg.lineup.slice(); st.lineup = st.base.slice(); st.libero = st.cfg.libero || null; st.rot = 0; st.weServe = true; st.setterPos = null;
+    return { events: out, state: st };
+  }
   VS.replay = function (m) {
     const roster = VS.getRoster(m);
     rosterContext = roster;
+    if (m.aggregate) return replayAggregate(m, roster);
     const out = [];
     const st = { set: 1, us: 0, them: 0, setsUs: 0, setsThem: 0, setScores: [], over: false, rally: 1, needsConfig: false };
     let cfg = m.sets[0];
@@ -370,7 +386,7 @@
     if (!match) rosterContext = null;
     if (match) VS.useMatchRoster(match);
     const q = match ? '?match=' + encodeURIComponent(match.id) : '';
-    const pages = [['home', 'index.html', 'Matchs'], ['entry', 'saisie.html' + q, 'Saisie'], ['dash', 'tableau-de-bord.html' + q, 'Tableau de bord']];
+    const pages = [['home', 'index.html', 'Matchs'], ['entry', 'saisie.html' + q, 'Saisie'], ['dash', 'tableau-de-bord.html' + q, 'Tableau de bord'], ['global', 'statistiques.html', 'Statistiques globales']];
     if (VS.STATIC) pages.splice(1, 2, ...(match ? [['dash', VS.STATIC.files[match.id], 'Tableau de bord']] : []));
     const h = document.createElement('header');
     h.className = 'vs-header';

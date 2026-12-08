@@ -22,6 +22,9 @@ foreach ($m in $matches) {
   $name = $files[$m.id]
   [IO.File]::WriteAllText("$docs\$name", $dash.Replace('<script src="assets/core.js">', "<script>VS_STATIC.current = '$($m.id)';</script>`n" + '<script src="assets/core.js">'), $utf8)
 }
+# Page des statistiques globales (tous les matchs)
+$glob = [IO.File]::ReadAllText("$root\statistiques.html", $utf8).Replace('<script src="assets/core.js">', '<script src="data/matches.js"></script>' + "`n" + '<script src="assets/core.js">')
+[IO.File]::WriteAllText("$docs\statistiques.html", $glob, $utf8)
 Copy-Item "$PSScriptRoot\index-template.html" "$docs\index.html"
 [IO.File]::WriteAllText("$docs\.nojekyll", "", $utf8)
 Write-Host "$($matches.Count) match(s) -> $docs"
