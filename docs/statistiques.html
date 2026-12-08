@@ -155,7 +155,7 @@
   /** Saison sportive (août -> juillet) : champ m.season (matchs importés) ou déduite de la date. */
   function seasonOf(m) {
     if (m.season) return m.season;
-    if (!m.date) return '';
+    if (!m.date) return '2025-26';                   // matchs sans date = saison 25-26 (anciens matchs)
     const y = +m.date.slice(0, 4), mo = +m.date.slice(5, 7), a = mo >= 8 ? y : y - 1;
     return a + '-' + String(a + 1).slice(2);
   }
