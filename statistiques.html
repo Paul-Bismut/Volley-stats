@@ -57,7 +57,7 @@
     <div class="table-wrap" id="player"></div>
     <p class="muted small help">Les quantités sont ramenées <b>par set joué</b> (un set est « joué » si le joueur y a au moins une action) ; les pourcentages sont calculés sur l'ensemble des actions.
       « Moy. perso » = moyenne du joueur sur les matchs de référence ; « Moy. poste » = moyenne des <b>autres</b> joueurs du même poste (poste dans l'effectif du match) sur ces mêmes matchs.
-      Vert = mieux que la référence, rouge = moins bien (une faute en moins est en vert).</p>
+      Vert = valeur supérieure à la référence (+), rouge = inférieure (-), quel que soit l’indicateur (pour les fautes, rouge = moins de fautes).</p>
   </div>
 
   <div class="panel" id="secTeam">
@@ -149,7 +149,7 @@
     let n, txt;
     if (ind.rate) { n = Math.round(d * 100); txt = (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n) + ' pts'; }
     else { n = Math.round(d * 100); txt = (n > 0 ? '+' : n < 0 ? '−' : '±') + fnum(Math.abs(d)); }
-    const cls = n === 0 || !ind.good ? 'neu' : (n > 0) === (ind.good > 0) ? 'pos' : 'neg';
+    const cls = n === 0 ? 'neu' : n > 0 ? 'pos' : 'neg';      // vert = ecart positif, rouge = ecart negatif (quel que soit l'indicateur)
     return { txt, cls };
   }
 
@@ -341,7 +341,7 @@
     });
     $('season').innerHTML = `<table class="vs-table" style="max-width:900px"><thead><tr><th></th><th class="c sep" colspan="2">Saison ${cs}<br><span class="small">${cur.matches} match(s)</span></th><th class="c sep" style="background:rgba(255,183,3,.07)">Saison ${ps}<br><span class="small">${prv.matches} match(s)</span></th><th class="c sep">\u00c9cart</th></tr>
       <tr><th>Indicateur</th><th class="sep">Cumul</th><th>Moy. / match</th><th class="sep">Moy. / match</th><th class="sep">par match</th></tr></thead><tbody>${body}</tbody></table>`;
-    $('seasonNote').innerHTML = `Quantit\u00e9s cumul\u00e9es sur la saison ${cs}, ramen\u00e9es au match pour la comparaison avec la saison ${ps} (nombre de sets inconnu pour cette derni\u00e8re). Les pourcentages sont calcul\u00e9s sur l\u2019ensemble des actions. <b>n.d.</b> = non relev\u00e9 dans l\u2019ancien tableur (r\u00e9ception parfaite, aces subis, fautes de passe, contres touch\u00e9s, d\u00e9fense, relance). Les fautes du bilan de la saison ${ps} n\u2019incluent donc pas les fautes de r\u00e9ception ni de passe. Vert = mieux que la saison pr\u00e9c\u00e9dente (une faute en moins est en vert). Comparatif ind\u00e9pendant des filtres ci-dessus.`;
+    $('seasonNote').innerHTML = `Quantit\u00e9s cumul\u00e9es sur la saison ${cs}, ramen\u00e9es au match pour la comparaison avec la saison ${ps} (nombre de sets inconnu pour cette derni\u00e8re). Les pourcentages sont calcul\u00e9s sur l\u2019ensemble des actions. <b>n.d.</b> = non relev\u00e9 dans l\u2019ancien tableur (r\u00e9ception parfaite, aces subis, fautes de passe, contres touch\u00e9s, d\u00e9fense, relance). Les fautes du bilan de la saison ${ps} n\u2019incluent donc pas les fautes de r\u00e9ception ni de passe. Vert = valeur sup\u00e9rieure \u00e0 la saison pr\u00e9c\u00e9dente (+), rouge = inf\u00e9rieure (-), quel que soit l\u2019indicateur (pour les fautes, rouge = moins de fautes). Comparatif ind\u00e9pendant des filtres ci-dessus.`;
   }
   renderSeason();
   $('fYear').onchange = () => { st.year = $('fYear').value; resetChecked(); renderAll(); };
