@@ -51,7 +51,7 @@
   </div>
 
   <div class="panel" id="secPlayer">
-    <div class="panel-h"><h3>2 · Un joueur, match par match : comparé à lui-même et à son poste</h3>
+    <div class="panel-h"><h3>2 · Un joueur, match par match (moyennes par set) : comparé à lui-même et à son poste</h3>
       <label class="muted small">Joueur <select class="src" id="pSel"></select></label></div>
     <div class="tabs" id="pTabs"></div>
     <div class="table-wrap" id="player"></div>
@@ -61,9 +61,9 @@
   </div>
 
   <div class="panel" id="secTeam">
-    <div class="panel-h"><h3>3 · Notre équipe, match par match : comparée à la moyenne de la saison</h3></div>
+    <div class="panel-h"><h3>3 · Notre équipe, match par match (moyennes par set) : comparée à la moyenne de la saison</h3></div>
     <div class="table-wrap" id="team"></div>
-    <p class="muted small help">Quantités <b>par set</b> pour l'équipe, pourcentages sur l'ensemble des actions. La moyenne de la saison est calculée sur tous les matchs de la saison sélectionnée (ou sur les matchs cochés, selon l'option ci-dessus). Sous chaque valeur : écart par rapport à cette moyenne.</p>
+    <p class="muted small help">Toutes les quantités (points, fautes, services, etc.) sont des <b>moyennes par set</b> (total divisé par le nombre de sets) ; les pourcentages sont calculés sur l'ensemble des actions. La moyenne de la saison est calculée sur tous les matchs de la saison sélectionnée (ou sur les matchs cochés, selon l'option ci-dessus). Sous chaque valeur : écart par rapport à cette moyenne.</p>
   </div>
 
   <div class="panel" id="secSet">
@@ -259,7 +259,7 @@
     const mainPos = (() => { const c = {}; rows.forEach((x) => { c[x.p.pos] = (c[x.p.pos] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]; })();
     const peerMain = peers(mainPos);
     const head1 = `<tr><th></th><th></th><th></th>${cols.map((i) => `<th class="sep c" colspan="3">${i.label}</th>`).join('')}</tr>`;
-    const head2 = `<tr><th>Match</th><th>Poste</th><th title="Sets joués">Sets</th>${cols.map(() => '<th class="sep">Match</th><th>vs perso</th><th>vs poste</th>').join('')}</tr>`;
+    const head2 = `<tr><th>Match</th><th>Poste</th><th title="Sets joués">Sets</th>${cols.map(() => '<th class="sep">Match<br><span class="small">/ set</span></th><th>vs perso<br><span class="small">écart / set</span></th><th>vs poste<br><span class="small">écart / set</span></th>').join('')}</tr>`;
     const body = rows.map(({ r, p }) => {
       const pe = peers(p.pos);
       return `<tr><td>${VS.esc(label(r))} <span class="muted small">${r.score}</span></td><td class="muted small">${p.pos}</td><td>${p.sets}</td>${cols.map((i) => {
@@ -269,7 +269,7 @@
       }).join('')}</tr>`;
     }).join('');
     const ref = (title, a, pos) => `<tr class="ref"><td>${title}</td><td class="muted small">${pos}</td><td>${a.sets || '–'}</td>${cols.map((i) => `<td class="sep">${fval(i, val(i, a, 'set'), 'set')}</td><td></td><td></td>`).join('')}</tr>`;
-    $('player').innerHTML = `<table class="vs-table"><thead>${head1}${head2}</thead><tbody>${body}${ref('Moy. perso', own, '')}${peerMain.sets ? ref(`Moy. poste (${mainPos}) · ${new Set([].concat(...P.map((r) => r.players.filter((p) => p.key !== key && p.pos === mainPos).map((p) => p.key)))).size} autre(s) joueur(s)`, peerMain, mainPos) : `<tr class="ref"><td colspan="${3 + cols.length * 3}">Pas d'autre joueur au poste ${mainPos} sur ces matchs.</td></tr>`}</tbody></table>`;
+    $('player').innerHTML = `<table class="vs-table"><thead>${head1}${head2}</thead><tbody>${body}${ref('Moy. perso (par set)', own, '')}${peerMain.sets ? ref(`Moy. poste (${mainPos}, par set) · ${new Set([].concat(...P.map((r) => r.players.filter((p) => p.key !== key && p.pos === mainPos).map((p) => p.key)))).size} autre(s) joueur(s)`, peerMain, mainPos) : `<tr class="ref"><td colspan="${3 + cols.length * 3}">Pas d'autre joueur au poste ${mainPos} sur ces matchs.</td></tr>`}</tbody></table>`;
   }
   $('pSel').onchange = () => { st.player = $('pSel').value; renderPlayer(); };
 
@@ -287,7 +287,7 @@
         return `<td class="cell"><b>${fval(i, val(i, a, 'set'), 'set')}</b><small class="${d.cls}">${d.txt}</small></td>`;
       }).join('')}</tr>`;
     });
-    $('team').innerHTML = `<table class="vs-table"><thead><tr><th>Indicateur</th><th class="sep" style="background:rgba(255,183,3,.07)">Moy. ${years}<br><span class="small">${ref.matches} match(s)</span></th>${S.map((r) => `<th>${VS.esc(r.opp)}<br><span class="small">${r.date ? VS.fmtDate(r.date) : ''} ${r.score}</span></th>`).join('')}</tr></thead><tbody>${body}</tbody></table>`;
+    $('team').innerHTML = `<table class="vs-table"><thead><tr><th>Indicateur</th><th class="sep" style="background:rgba(255,183,3,.07)">Moy. ${years} / set<br><span class="small">${ref.matches} match(s)</span></th>${S.map((r) => `<th>${VS.esc(r.opp)}<br><span class="small">${r.date ? VS.fmtDate(r.date) : ''} ${r.score}</span><br><span class="small">/ set</span></th>`).join('')}</tr></thead><tbody>${body}</tbody></table>`;
   }
 
   /* ---------- 4 · Fautes / contres / aces par set ---------- */
