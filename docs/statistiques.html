@@ -57,7 +57,7 @@
     <div class="tabs" id="pTabs"></div>
     <div class="table-wrap" id="player"></div>
     <p class="muted small help">Les quantités sont ramenées <b>par set joué</b> (un set est « joué » si le joueur y a au moins une action) ; les pourcentages sont calculés sur l'ensemble des actions.
-      « Moy. perso » = moyenne du joueur sur les matchs de référence ; « Moy. poste » = moyenne des <b>autres</b> joueurs du même poste (poste dans l'effectif du match) sur ces mêmes matchs.
+      « Moy. perso » = moyenne du joueur sur les matchs de référence ; « Moy. poste » = moyenne de <b>tous</b> les joueurs du même poste (poste dans l’effectif du match, le joueur lui-même compris) sur ces mêmes matchs : elle est donc identique pour tous les joueurs d’un même poste.
       Vert = écart positif (+), rouge = écart négatif (-) ; à l’inverse pour les fautes (plus de fautes en rouge, moins de fautes en vert).</p>
   </div>
 
@@ -257,7 +257,7 @@
     if (!key || !rows.length) { $('player').innerHTML = '<div class="empty-note">Aucun match avec des actions de ce joueur pour ce filtre.</div>'; return; }
     const P = pool();
     const own = sum(P.map((r) => r.players.find((p) => p.key === key)).filter(Boolean), true);
-    const peers = (pos) => sum([].concat(...P.map((r) => r.players.filter((p) => p.key !== key && p.pos === pos))), true);
+    const peers = (pos) => sum([].concat(...P.map((r) => r.players.filter((p) => p.pos === pos))), true);
     const cols = IND.filter((i) => i.grp === st.tab);
     const mainPos = (() => { const c = {}; rows.forEach((x) => { c[x.p.pos] = (c[x.p.pos] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]; })();
     const peerMain = peers(mainPos);
@@ -272,7 +272,7 @@
       }).join('')}</tr>`;
     }).join('');
     const ref = (title, a, pos) => `<tr class="ref"><td>${title}</td><td class="muted small">${pos}</td><td>${a.sets || '–'}</td>${cols.map((i) => `<td class="sep">${fval(i, val(i, a, 'set'), 'set')}</td><td></td><td></td>`).join('')}</tr>`;
-    $('player').innerHTML = `<table class="vs-table"><thead>${head1}${head2}</thead><tbody>${body}${ref('Moy. perso (par set)', own, '')}${peerMain.sets ? ref(`Moy. poste (${mainPos}, par set) · ${new Set([].concat(...P.map((r) => r.players.filter((p) => p.key !== key && p.pos === mainPos).map((p) => p.key)))).size} autre(s) joueur(s)`, peerMain, mainPos) : `<tr class="ref"><td colspan="${3 + cols.length * 3}">Pas d'autre joueur au poste ${mainPos} sur ces matchs.</td></tr>`}</tbody></table>`;
+    $('player').innerHTML = `<table class="vs-table"><thead>${head1}${head2}</thead><tbody>${body}${ref('Moy. perso (par set)', own, '')}${peerMain.sets ? ref(`Moy. poste (${mainPos}, par set) · ${new Set([].concat(...P.map((r) => r.players.filter((p) => p.pos === mainPos).map((p) => p.key)))).size} joueur(s)`, peerMain, mainPos) : `<tr class="ref"><td colspan="${3 + cols.length * 3}">Aucun joueur au poste ${mainPos} sur ces matchs.</td></tr>`}</tbody></table>`;
   }
   $('pSel').onchange = () => { st.player = $('pSel').value; renderPlayer(); };
 
