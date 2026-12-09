@@ -118,6 +118,7 @@
   rate('Attaque', 'aEff', 'Eff.', 1, (c) => c.A['#'] - c.A['='] - c.A['/'], (c) => c.A.tot);
   cnt('Contre', 'bTot', 'Touchés', 0, (c) => c.B.tot);
   cnt('Contre', 'bPts', 'Points', 1, (c) => c.B['#']);
+  cnt('Contre', 'bOut', 'Block out', -1, (c) => c.B['/']);
   cnt('Défense', 'dTot', 'Défenses', 0, (c) => c.D.tot);
   rate('Défense', 'dPos', 'Positive', 1, (c) => c.D['#'] + c.D['+'], (c) => c.D.tot);
   cnt('Défense', 'dErr', 'Balles tombées', -1, (c) => c.D['=']);
