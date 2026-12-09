@@ -249,7 +249,7 @@
     if (!list.some(([k]) => k === st.player)) st.player = list.length ? list[0][0] : null;
     $('pSel').innerHTML = list.map(([k, n]) => `<option value="${VS.esc(k)}" ${k === st.player ? 'selected' : ''}>${VS.esc(n)}</option>`).join('');
   }
-  $('pTabs').innerHTML = GROUPS.map((g) => `<button class="tab ${g === st.tab ? 'active' : ''}" data-g="${g}">${g}</button>`).join('');
+  $('pTabs').innerHTML = GROUPS.filter((g) => g !== 'Passe').map((g) => `<button class="tab ${g === st.tab ? 'active' : ''}" data-g="${g}">${g}</button>`).join('');
   $('pTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-g]'); if (!b) return; st.tab = b.dataset.g; document.querySelectorAll('#pTabs .tab').forEach((x) => x.classList.toggle('active', x === b)); renderPlayer(); });
   function renderPlayer() {
     const key = st.player;
